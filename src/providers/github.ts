@@ -823,6 +823,36 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     }
   }
 
+  /** Search again under the current name when GitHub refuses a renamed repository. */
+  async #followRename<T>(
+    scope: Readonly<Partial<RepoRef>> | undefined,
+    search: (renamed?: RepoRef) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await search();
+    } catch (error) {
+      const current = await this.#renamedScope(scope, error);
+      if (current === undefined) throw error;
+      return search(current);
+    }
+  }
+
+  /** The new name behind a 422, or nothing when the repository wasn't renamed. */
+  async #renamedScope(
+    scope: Readonly<Partial<RepoRef>> | undefined,
+    error: unknown,
+  ): Promise<RepoRef | undefined> {
+    if (scope?.owner === undefined || scope.repo === undefined) return undefined;
+    if (!(error instanceof ForgesError) || error.status !== 422) return undefined;
+    const repository = await this.tryRepository(scope.owner, scope.repo).catch(() => null);
+    const segments = repository?.full_name.split("/") ?? [];
+    if (segments.length !== 2) return undefined;
+    const [owner = "", repo = ""] = segments;
+    const unchanged =
+      `${owner}/${repo}`.toLowerCase() === `${scope.owner}/${scope.repo}`.toLowerCase();
+    return unchanged ? undefined : { owner, repo };
+  }
+
   /** Reads `path` on the default branch, where GitHub looks for community files. */
   private async tryListContents(repository: GitHubRepo, path: string): Promise<GitHubContent[]> {
     try {
@@ -1470,6 +1500,15 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     searchQuery: string,
     options?: WithPage<CommitSearchOptions>,
   ): Promise<Numbered<CommitSearchResult>> {
+    return this.#followRename(options, (renamed) =>
+      this.#searchCommitsIn(searchQuery, renamed ? { ...options, ...renamed } : options),
+    );
+  }
+
+  async #searchCommitsIn(
+    searchQuery: string,
+    options?: WithPage<CommitSearchOptions>,
+  ): Promise<Numbered<CommitSearchResult>> {
     try {
       const page = options?.page ?? 1;
       const perPage = options?.perPage ?? 30;
@@ -1916,6 +1955,15 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
   // --- Issues ---
 
   protected override async searchIssues(
+    repository: RepoRef,
+    request: WithPage<ListOptions> & { query: string },
+  ): Promise<NumberedSearchPage<Issue>> {
+    return this.#followRename(repository, (renamed) =>
+      this.#searchIssuesIn(renamed ?? repository, request),
+    );
+  }
+
+  async #searchIssuesIn(
     { owner, repo }: RepoRef,
     { query: searchQuery, ...options }: WithPage<ListOptions> & { query: string },
   ): Promise<NumberedSearchPage<Issue>> {
@@ -2261,22 +2309,26 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     searchQuery: string,
     options?: WithPage<GlobalPullRequestSearchOptions>,
   ): Promise<Numbered<GlobalPullRequestSearchResult>> {
-    return this.searchAcrossRepositories(searchQuery, {
-      kind: "pull-request",
-      options,
-      map: (raw) => this.mapPullRequestSearchItem(raw),
-    });
+    return this.#followRename(options, (renamed) =>
+      this.searchAcrossRepositories(searchQuery, {
+        kind: "pull-request",
+        options: renamed ? { ...options, ...renamed } : options,
+        map: (raw) => this.mapPullRequestSearchItem(raw),
+      }),
+    );
   }
 
   protected override async searchIssuesGlobal(
     searchQuery: string,
     options?: WithPage<GlobalIssueSearchOptions>,
   ): Promise<Numbered<GlobalIssueSearchResult>> {
-    return this.searchAcrossRepositories(searchQuery, {
-      kind: "issue",
-      options,
-      map: (raw) => this.mapIssue(raw),
-    });
+    return this.#followRename(options, (renamed) =>
+      this.searchAcrossRepositories(searchQuery, {
+        kind: "issue",
+        options: renamed ? { ...options, ...renamed } : options,
+        map: (raw) => this.mapIssue(raw),
+      }),
+    );
   }
 
   /** One route serves both kinds, so a qualifier picks one and every row is checked again. */
@@ -2402,6 +2454,15 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
   }
 
   protected override async searchPullRequests(
+    repository: RepoRef,
+    request: WithPage<ListOptions> & { query: string },
+  ): Promise<NumberedSearchPage<PullRequestSearchItem>> {
+    return this.#followRename(repository, (renamed) =>
+      this.#searchPullRequestsIn(renamed ?? repository, request),
+    );
+  }
+
+  async #searchPullRequestsIn(
     { owner, repo }: RepoRef,
     { query: searchQuery, ...options }: WithPage<ListOptions> & { query: string },
   ): Promise<NumberedSearchPage<PullRequestSearchItem>> {

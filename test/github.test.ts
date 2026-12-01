@@ -2490,6 +2490,87 @@ describe("GitHubProvider", () => {
     });
   });
 
+  describe("search after a rename", () => {
+    const old = { owner: "danielroe", repo: "forges" };
+    const renamed = { ...ghRepo, full_name: "made-in-common/forges" };
+    const newApiUrl = "https://api.github.com/repos/made-in-common/forges";
+    const refused = () =>
+      makeFetchError(422, "422 Unprocessable Entity: Validation Failed: cannot be searched");
+
+    it.each([
+      ["issues.search", () => gh.issues.search(old, { query: "bug" })],
+      ["pullRequests.search", () => gh.pullRequests.search(old, { query: "bug" })],
+      ["commits.search", () => gh.commits.search("bug", old)],
+      ["issues.searchGlobal", () => gh.issues.searchGlobal("bug", old)],
+      ["pullRequests.searchGlobal", () => gh.pullRequests.searchGlobal("bug", old)],
+    ])("%s retries under the current name", async (_name, search) => {
+      mocks.rawFetch.mockRejectedValueOnce(refused()).mockResolvedValueOnce({
+        data: { items: [], total_count: 0, incomplete_results: false },
+        headers: makeHeaders(),
+      });
+      mocks.client.mockResolvedValueOnce(renamed);
+
+      await expect(search()).resolves.toMatchObject({ items: [] });
+
+      expect(mocks.client).toHaveBeenCalledWith("/repos/danielroe/forges");
+      const queries = mocks.rawFetch.mock.calls.map((call) =>
+        JSON.stringify(call[1] as { query: unknown }),
+      );
+      expect(queries[0]).toContain("repo:danielroe/forges");
+      expect(queries[1]).toContain("repo:made-in-common/forges");
+      expect(queries[1]).not.toContain("danielroe");
+    });
+
+    it("keeps the hits the current name returns", async () => {
+      mocks.rawFetch.mockRejectedValueOnce(refused()).mockResolvedValueOnce({
+        data: {
+          items: [{ ...ghIssue, repository_url: newApiUrl }],
+          total_count: 1,
+          incomplete_results: false,
+        },
+        headers: makeHeaders(),
+      });
+      mocks.client.mockResolvedValueOnce(renamed);
+
+      const result = await gh.issues.search(old, { query: "bug" });
+
+      expect(result.items.map((issue) => issue.number)).toEqual([42]);
+      expect(result.incomplete).toBe(false);
+    });
+
+    it.each([
+      [
+        "the name is current",
+        () => mocks.client.mockResolvedValueOnce({ ...ghRepo, full_name: "DanielRoe/Forges" }),
+      ],
+      ["the repository is gone", () => mocks.client.mockRejectedValueOnce(makeFetchError(404))],
+    ])("keeps the 422 when %s", async (_case, answer) => {
+      mocks.rawFetch.mockRejectedValueOnce(refused());
+      answer();
+
+      await expect(gh.issues.search(old, { query: "bug" })).rejects.toMatchObject({
+        status: 422,
+        message: expect.stringContaining("cannot be searched"),
+      });
+      expect(mocks.rawFetch).toHaveBeenCalledOnce();
+    });
+
+    it("reads no repository for an owner search or another failure", async () => {
+      mocks.rawFetch.mockRejectedValueOnce(refused());
+      await expect(gh.issues.searchGlobal("bug", { owner: "danielroe" })).rejects.toMatchObject({
+        status: 422,
+      });
+
+      mocks.rawFetch.mockRejectedValueOnce(makeFetchError(500));
+      await expect(gh.issues.search(old, { query: "bug" })).rejects.toMatchObject({
+        status: 500,
+      });
+
+      expect(mocks.client).not.toHaveBeenCalled();
+      expect(mocks.rawFetch).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("issues.get", () => {
     it("returns single mapped issue", async () => {
       mocks.client.mockResolvedValueOnce(ghIssue);
