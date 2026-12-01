@@ -1,4 +1,4 @@
-import { defineTool, lazy, type ToolDefinition } from "@agntn/tools";
+import { defineTool, lazy, ToolInputError, Type, type ToolDefinition } from "@agntn/tools";
 
 import {
   toolEffects,
@@ -51,7 +51,7 @@ let tools: readonly ToolDefinition[] | undefined;
 
 /** Every tool for every surface, built on the first call so an import parses nothing. */
 export function forgesTools(): readonly ToolDefinition[] {
-  tools ??= withOutputs(defineTools());
+  tools ??= withOutputs(defineTools().map(withLimit));
   return tools;
 }
 
@@ -61,6 +61,47 @@ function withOutputs(definitions: readonly ToolDefinition[]): ToolDefinition[] {
   return definitions.map((tool) =>
     defineTool({ ...tool, output: outputs[tool.name as ForgesToolName] }),
   );
+}
+
+/** The page size every other agntn tool server calls `limit`. */
+const limit = Type.Optional(
+  Type.Integer({ description: "Same as perPage", minimum: 1, maximum: 100 }),
+);
+
+/** A paged tool that answers to `limit` as well. */
+function withLimit(tool: ToolDefinition): ToolDefinition {
+  const { properties } = tool.input;
+  if (!Object.hasOwn(properties, "perPage")) return tool;
+  const paired = Object.entries(properties).flatMap((entry) =>
+    entry[0] === "perPage" ? [entry, ["limit", limit] as const] : [entry],
+  );
+  return defineTool({
+    ...tool,
+    input: { ...tool.input, properties: Object.fromEntries(paired) },
+    execute: (args, context) => tool.execute(asPerPage(args, tool.name), context),
+  });
+}
+
+/**
+ * Folds `limit` into `perPage`; two different sizes get refused.
+ *
+ * @param args - Arguments that already passed the schema.
+ * @param name - Tool name for the refusal.
+ * @returns {Record<string, unknown>} The arguments with `perPage` only.
+ */
+function asPerPage(args: Readonly<Record<string, unknown>>, name: string): Record<string, unknown> {
+  const { limit: size, ...rest } = args;
+  if (size === undefined) return rest;
+  if (rest.perPage !== undefined && rest.perPage !== size) {
+    throw new ToolInputError(
+      [
+        `Invalid arguments: limit ${String(size)} and perPage ${String(rest.perPage)} disagree; pass one`,
+      ],
+      [],
+      name,
+    );
+  }
+  return { ...rest, perPage: size };
 }
 
 /** What a batch tool says about lists, apart so its CLI command can leave it out. */
