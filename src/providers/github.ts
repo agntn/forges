@@ -846,11 +846,16 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     scope: Readonly<Partial<RepoRef>> | undefined,
     error: unknown,
   ): Promise<RepoRef | undefined> {
-    if (scope?.owner === undefined || scope.repo === undefined) return undefined;
     if (!(error instanceof ForgesError) || error.status !== 422) return undefined;
-    const repository = await this.tryRepository(scope.owner, scope.repo).catch(() => {
+    return this.#currentName(scope).catch(() => {
       throw withHint(error, RENAME_UNCHECKED);
     });
+  }
+
+  /** The repository's new name, if it has one. */
+  async #currentName(scope: Readonly<Partial<RepoRef>> | undefined): Promise<RepoRef | undefined> {
+    if (scope?.owner === undefined || scope.repo === undefined) return undefined;
+    const repository = await this.tryRepository(scope.owner, scope.repo);
     const segments = repository?.full_name.split("/") ?? [];
     if (segments.length !== 2) return undefined;
     const [owner = "", repo = ""] = segments;
@@ -1747,7 +1752,18 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
 
   // --- Code search ---
 
+  /** Code search answers an old name with zero hits instead of a 422. */
   protected override async searchCode(
+    searchQuery: string,
+    options?: WithPage<CodeSearchOptions>,
+  ): Promise<NumberedSearchPage<CodeSearchItem>> {
+    const result = await this.#searchCodeIn(searchQuery, options);
+    if (result.totalCount !== 0) return result;
+    const renamed = await this.#currentName(options).catch(() => undefined);
+    return renamed ? this.#searchCodeIn(searchQuery, { ...options, ...renamed }) : result;
+  }
+
+  async #searchCodeIn(
     searchQuery: string,
     options?: WithPage<CodeSearchOptions>,
   ): Promise<NumberedSearchPage<CodeSearchItem>> {

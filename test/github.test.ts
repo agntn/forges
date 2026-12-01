@@ -2569,6 +2569,52 @@ describe("GitHubProvider", () => {
       expect(String(error)).toContain("doesn't follow renames");
     });
 
+    it("code search retries an empty answer under the current name", async () => {
+      const codeHit = {
+        repository: { full_name: "made-in-common/forges" },
+        path: "src/errors.ts",
+        html_url: "https://github.com/made-in-common/forges/blob/main/src/errors.ts",
+      };
+      mocks.rawFetch
+        .mockResolvedValueOnce({
+          data: { items: [], total_count: 0, incomplete_results: true },
+          headers: makeHeaders(),
+        })
+        .mockResolvedValueOnce({
+          data: { items: [codeHit], total_count: 1, incomplete_results: false },
+          headers: makeHeaders(),
+        });
+      mocks.client.mockResolvedValueOnce(renamed);
+
+      const result = await gh.code.search("Error", old);
+
+      expect(mocks.rawFetch).toHaveBeenLastCalledWith(mocks.client, {
+        url: "/search/code",
+        query: { q: "Error repo:made-in-common/forges" },
+      });
+      expect(result.items.map((item) => item.repository)).toEqual(["made-in-common/forges"]);
+    });
+
+    it("code search keeps an empty answer when the name is current or unreadable", async () => {
+      const empty = {
+        data: { items: [], total_count: 0, incomplete_results: false },
+        headers: makeHeaders(),
+      };
+      mocks.rawFetch.mockResolvedValue(empty);
+      mocks.client
+        .mockResolvedValueOnce({ ...ghRepo, full_name: "danielroe/forges" })
+        .mockRejectedValueOnce(makeFetchError(503));
+
+      await expect(gh.code.search("Error", old)).resolves.toMatchObject({ items: [] });
+      await expect(gh.code.search("Error", old)).resolves.toMatchObject({ items: [] });
+      await expect(gh.code.search("Error", { owner: "danielroe" })).resolves.toMatchObject({
+        items: [],
+      });
+
+      expect(mocks.client).toHaveBeenCalledTimes(2);
+      expect(mocks.rawFetch).toHaveBeenCalledTimes(3);
+    });
+
     it("reads no repository for an owner search or another failure", async () => {
       mocks.rawFetch.mockRejectedValueOnce(refused());
       await expect(gh.issues.searchGlobal("bug", { owner: "danielroe" })).rejects.toMatchObject({
