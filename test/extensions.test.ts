@@ -2043,7 +2043,13 @@ describe("Forges OMP extension", () => {
     expect(ompAccepts(tool, { platform: "sourcehut", owner: "agntn" })).toBe(false);
     /* The adapter hands OMP the wire schema, which the host validates as it is. */
     const schema = tool.parameters as unknown as { properties: Record<string, unknown> };
-    expect(Object.keys(schema.properties)).toEqual(["platform", "owner", "cursor", "perPage"]);
+    expect(Object.keys(schema.properties)).toEqual([
+      "platform",
+      "owner",
+      "cursor",
+      "perPage",
+      "limit",
+    ]);
   });
 
   it("reads repository contents through the shared provider operation", async () => {
