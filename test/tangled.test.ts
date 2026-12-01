@@ -243,6 +243,26 @@ describe("TangledProvider contents", () => {
   );
 });
 
+describe("TangledProvider refusals", () => {
+  it("leaves the token hint off an operation the forge has no route for", async () => {
+    const fetch = serve();
+
+    await expect(new TangledProvider({ token: "" }).releases.list(site)).rejects.toMatchObject({
+      status: 501,
+      message: "tangled has no releases.list",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps the token hint on a write an anonymous reader cannot make", async () => {
+    serve();
+
+    await expect(
+      new TangledProvider({ token: "" }).issues.create(site, { title: "hello" }),
+    ).rejects.toMatchObject({ status: 501, message: expect.stringContaining("without a token") });
+  });
+});
+
 describe("TangledProvider commits", () => {
   it("answers 501 for a date filter the mirror would drop, before any request", async () => {
     const fetch = serve();
