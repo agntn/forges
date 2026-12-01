@@ -275,10 +275,11 @@ export abstract class ForgeBackedProvider<
   /** A verb the forge lacks is a 501, and without a token that may be the reason. */
   #failure(error: unknown): ForgesError {
     if (isUnsupported(error)) {
+      const { message } = error as Error;
       const reason =
-        this.#token === ""
-          ? `${(error as Error).message} without a token; pass one if this forge serves it to signed-in accounts only`
-          : (error as Error).message;
+        this.#token === "" && !isAbsent(message)
+          ? `${message} without a token; pass one if this forge serves it to signed-in accounts only`
+          : message;
       return new ForgesError(reason, {
         status: 501,
         platform: this.#platform,
@@ -972,6 +973,11 @@ function positionOf(cursor: Cursor | undefined, origin?: string): PagePosition |
 
 function isUnsupported(error: unknown): boolean {
   return error instanceof Error && error.name === "UnsupportedOperationError";
+}
+
+/** `forges` says "has no" for an operation the forge lacks outright, and no token adds one. */
+function isAbsent(message: string): boolean {
+  return message.includes(" has no ");
 }
 
 /** A tag as GitHub and Gitea send it, naming the commit it peels to. */

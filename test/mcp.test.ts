@@ -1739,6 +1739,51 @@ describe("forges MCP server", () => {
     });
   });
 
+  it("reads limit as perPage, so either name asks for the same page", async () => {
+    mocks.issues.list.mockResolvedValue({ items: [], hasNextPage: false });
+    const client = await connectTestClient();
+
+    for (const size of [{ limit: 5 }, { perPage: 5 }, { limit: 5, perPage: 5 }]) {
+      const response = await client.callTool({
+        name: "forges_issues_list",
+        arguments: { repo: "agntn/forges", ...size },
+      });
+      expect(response.isError).not.toBe(true);
+    }
+
+    expect(mocks.issues.list.mock.calls).toEqual(
+      Array.from({ length: 3 }, () => [
+        { owner: "agntn", repo: "forges" },
+        { cursor: undefined, perPage: 5, state: undefined },
+      ]),
+    );
+  });
+
+  it("refuses limit and perPage that disagree before reaching the forge", async () => {
+    const client = await connectTestClient();
+
+    const response = await client.callTool({
+      name: "forges_pull_requests_list",
+      arguments: { repo: "agntn/forges", limit: 1, perPage: 2 },
+    });
+
+    expect(response.isError).toBe(true);
+    expect(text(response.content)).toBe(
+      "Invalid arguments: limit 1 and perPage 2 disagree; pass one",
+    );
+    expect(mocks.createProvider).not.toHaveBeenCalled();
+  });
+
+  it("offers limit on exactly the tools that take perPage", async () => {
+    const client = await connectTestClient();
+    const { tools } = await client.listTools();
+
+    for (const tool of tools) {
+      const properties = tool.inputSchema.properties ?? {};
+      expect([tool.name, "limit" in properties]).toEqual([tool.name, "perPage" in properties]);
+    }
+  });
+
   it("searches issues through the shared operation", async () => {
     mocks.issues.search.mockResolvedValue({
       items: [
@@ -2930,7 +2975,7 @@ describe("forges MCP server", () => {
 
     expect(response.isError).toBe(true);
     expect(text(response.content)).toBe(
-      'Invalid arguments: unknown property "per_page"; takes platform, owner, repo, cursor, perPage, state',
+      'Invalid arguments: unknown property "per_page"; takes platform, owner, repo, cursor, perPage, limit, state',
     );
     expect(mocks.createProvider).not.toHaveBeenCalled();
   });
@@ -2950,7 +2995,7 @@ describe("forges MCP server", () => {
     expect(text(response.content).split("\n")).toEqual(
       Object.keys(stray).map(
         (key) =>
-          `Invalid arguments: unknown property "${key}"; takes platform, owner, repo, cursor, perPage, state`,
+          `Invalid arguments: unknown property "${key}"; takes platform, owner, repo, cursor, perPage, limit, state`,
       ),
     );
     expect(mocks.createProvider).not.toHaveBeenCalled();
