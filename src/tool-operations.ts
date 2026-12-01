@@ -890,6 +890,7 @@ export interface GetUserParams extends PlatformParams {
 export interface ForgesToolDetails<T> {
   platform: ForgesPlatform | "local";
   result: T;
+  note?: string;
 }
 
 export interface ForgesToolResult<T> {
@@ -897,7 +898,7 @@ export interface ForgesToolResult<T> {
   details: ForgesToolDetails<T>;
 }
 
-/** Where the value came from, a note for the model, and a `modelValue` for its text only. */
+/** Where the value came from, a note scripts get too, and a `modelValue` for the text only. */
 interface ResultMeta {
   platform: ForgesPlatform | "local";
   note?: string;
@@ -906,7 +907,7 @@ interface ResultMeta {
 
 function result<T>(value: T, meta: ResultMeta): ForgesToolResult<T> {
   const { platform, note, modelValue = value } = meta;
-  const details = { platform, result: value };
+  const details = note ? { platform, result: value, note } : { platform, result: value };
   const modelDetails = note
     ? { platform, result: modelValue, note }
     : { platform, result: modelValue };
