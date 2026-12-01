@@ -2555,6 +2555,20 @@ describe("GitHubProvider", () => {
       expect(mocks.rawFetch).toHaveBeenCalledOnce();
     });
 
+    it("names the rename when the repository read fails too", async () => {
+      mocks.rawFetch.mockRejectedValueOnce(refused());
+      mocks.client.mockRejectedValueOnce(makeFetchError(503));
+
+      const error = await gh.issues
+        .search(old, { query: "bug" })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(ForgesError);
+      expect(error).toMatchObject({ status: 422 });
+      expect(String(error)).toContain("cannot be searched");
+      expect(String(error)).toContain("doesn't follow renames");
+    });
+
     it("reads no repository for an owner search or another failure", async () => {
       mocks.rawFetch.mockRejectedValueOnce(refused());
       await expect(gh.issues.searchGlobal("bug", { owner: "danielroe" })).rejects.toMatchObject({

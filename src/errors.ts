@@ -311,7 +311,7 @@ function noAddressConnected(error: Error): boolean {
 }
 
 /** A copy with the hint appended, keeping the subclass and fields such as `retryAfter`. */
-function withHint<E extends ForgesError>(error: E, hint: string): E {
+export function withHint<E extends ForgesError>(error: E, hint: string): E {
   const hinted = Object.assign(Object.create(Object.getPrototypeOf(error) as object) as E, error);
   hinted.message = `${error.message.replace(/[\s.]+$/u, "")}. ${hint}`;
   hinted.stack = error.stack?.replace(error.message, () => hinted.message);

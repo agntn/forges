@@ -111,6 +111,7 @@ import {
   normalizeError,
   normalizeMergeError,
   normalizeMergedReadError,
+  withHint,
 } from "../errors.ts";
 import { assertProviderConfig } from "../provider-config.ts";
 import { rawFetch } from "../http.ts";
@@ -712,6 +713,9 @@ function comparisonStatus(status: string): CommitComparisonStatus | null {
     : null;
 }
 
+const RENAME_UNCHECKED =
+  "GitHub search doesn't follow renames, and reading the repository for its current name failed too.";
+
 function githubSearchQualifierSegment(value: string, field: string): string {
   encodePathSegment(value, field);
   if (/[\s:'"]/u.test(value)) {
@@ -844,7 +848,9 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
   ): Promise<RepoRef | undefined> {
     if (scope?.owner === undefined || scope.repo === undefined) return undefined;
     if (!(error instanceof ForgesError) || error.status !== 422) return undefined;
-    const repository = await this.tryRepository(scope.owner, scope.repo).catch(() => null);
+    const repository = await this.tryRepository(scope.owner, scope.repo).catch(() => {
+      throw withHint(error, RENAME_UNCHECKED);
+    });
     const segments = repository?.full_name.split("/") ?? [];
     if (segments.length !== 2) return undefined;
     const [owner = "", repo = ""] = segments;
