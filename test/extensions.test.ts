@@ -1906,6 +1906,9 @@ describe("Forges Pi extension", () => {
       expect(text).toContain("line 0");
       expect(text).not.toContain("line 20");
       expect(JSON.stringify(result.details)).not.toContain("line 20");
+      expect(result.structuredContent).toMatchObject({
+        note: `Comment bodies are truncated in list output; use ${name}_get to read one in full.`,
+      });
     }
   });
 });
