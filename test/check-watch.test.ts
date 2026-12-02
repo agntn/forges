@@ -277,6 +277,28 @@ describe("forges_checks_watch", () => {
     expect(host.messages[0]?.message.content).not.toContain("no CI");
   });
 
+  it("keeps waiting when a push lands between the pages of a settled set", async () => {
+    const { calls, move, pages, tools } = checkTools(answer([row("build", null)]));
+    const host = session();
+    const watches = new CheckWatches(tools, host.api);
+    pages.p2 = answer([], { wait: { settled: false, pending: [] }, staleHead: "d".repeat(40) });
+
+    await watches.tool.execute(
+      { repo: "agntn/forges", number: 7, headSha: "e".repeat(40) },
+      { host: tui },
+    );
+    move(answer([row("build", "success")], { nextCursor: "p2" }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(host.messages).toEqual([]);
+    expect(calls.map((call) => call.args.cursor ?? call.args.waitSeconds)).toEqual([
+      undefined,
+      300,
+      "p2",
+    ]);
+    watches.stop();
+  });
+
   it("stops after three failed reads in a row and says why", async () => {
     const { calls, move, tools } = checkTools(answer([row("build", null)]));
     const host = session();

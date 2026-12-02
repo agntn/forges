@@ -512,6 +512,7 @@ async function restOf(
   let state = first;
   for (let page = 1; state.cursor !== undefined && page < MAX_PAGES; page += 1) {
     const next = checkState((await read({ cursor: state.cursor })).details);
+    if (next.staleHead !== undefined) return { ...next, settled: false };
     state = { ...state, rows: [...state.rows, ...next.rows], more: next.more, cursor: next.cursor };
   }
   return state;
@@ -619,7 +620,7 @@ function settledReport(label: string, state: CheckState): WatchReport {
 function timedOut(plan: WatchPlan, last: CheckState | undefined): WatchReport {
   if (last?.staleHead !== undefined) {
     const head = sanitizeLine(last.staleHead);
-    const text = `${WATCH_TOOL}: stopped watching checks on ${plan.label} at its deadline: the pull request still points at ${head}, not at headSha. Watch again with the head it reports.`;
+    const text = `${WATCH_TOOL}: stopped watching checks on ${plan.label} at its deadline: the pull request still points at ${head}, not at headSha. Call ${WATCH_TOOL} again with the same headSha to keep waiting; take ${head} only if that push isn't the latest.`;
     return { target: plan.label, outcome: "timedOut", failed: [], text };
   }
   if (last !== undefined && last.rows.length === 0) {
