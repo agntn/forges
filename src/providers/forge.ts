@@ -22,6 +22,7 @@ import type {
   Thread as ForgeThread,
   ThreadKind,
   ThreadRef,
+  Support,
   User as ForgeUser,
 } from "forges";
 
@@ -771,7 +772,7 @@ export abstract class ForgeBackedProvider<
   /** Reads the issue first, so a pull request never gets moved. */
   protected override async transferIssue(issue: IssueRef, target: RepoRef): Promise<Issue> {
     await this.forgeCall(async (forge) => {
-      if (forge.capabilities.threads.transfer === false) {
+      if (lacksSupport(forge.capabilities.threads.transfer)) {
         throw new ForgesError(`${forge.forge} does not support threads.transfer`, {
           status: 501,
           platform: this.#platform,
@@ -1019,6 +1020,11 @@ function positionOf(cursor: Cursor | undefined, origin?: string): PagePosition |
   }
   if (cursor?.token) return { token: cursor.token };
   return undefined;
+}
+
+/** The rule of `isUnsupported` from `forges`, whose root import would load every forge. */
+function lacksSupport(support: Support): boolean {
+  return support === false || support === "not_applicable";
 }
 
 function isUnsupported(error: unknown): boolean {
