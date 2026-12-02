@@ -179,6 +179,20 @@ it("has no GitLab review to dismiss", async () => {
   expect(mocks.client).not.toHaveBeenCalled();
 });
 
+it("reports GitBucket's missing reviews list as unsupported", async () => {
+  mocks.rawFetch
+    .mockRejectedValueOnce(missingReview())
+    .mockResolvedValue({ headers: new Headers() });
+  const provider = new GitHubProvider({ token: "", baseURL: "https://gitbucket.example/api/v3" });
+  await expect(
+    provider.pullRequests.listReviews({ owner: "owner", repo: "repo", number: 5 }),
+  ).rejects.toMatchObject({
+    status: 501,
+    platform: "github",
+    message: "Pull request reviews are not supported by this GitHub-compatible host",
+  });
+});
+
 it("reports GitBucket's missing reviews route as unsupported", async () => {
   mocks.client.mockRejectedValue(missingReview());
   mocks.rawFetch.mockResolvedValue({ headers: new Headers() });

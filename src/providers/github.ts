@@ -1906,17 +1906,7 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
       );
       return { ...page, items: page.items.filter(isPullRequestReview) };
     } catch (error) {
-      if (
-        error instanceof FetchError &&
-        error.status === 404 &&
-        !(await this.isGitHubHost(owner, repo))
-      ) {
-        throw new ForgesError(
-          "Pull request reviews are not supported by this GitHub-compatible host",
-          { status: 501, platform: "github", originalError: error },
-        );
-      }
-      throw normalizeError(error, "github");
+      throw await this.#reviewError({ owner, repo }, error);
     }
   }
 
