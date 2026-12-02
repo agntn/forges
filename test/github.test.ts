@@ -843,6 +843,27 @@ describe("GitHubProvider", () => {
       });
     });
 
+    it("keeps activity times on every listed row", async () => {
+      forge.repos.byOwner.mockReturnValueOnce(
+        listing({
+          items: raws({
+            ...ghRepo,
+            created_at: "2026-03-05T13:30:28Z",
+            updated_at: "2026-11-09T13:59:53Z",
+            pushed_at: "2026-12-02T15:29:17Z",
+          }),
+        }),
+      );
+
+      const [repo] = (await gh.repos.list("octocat")).items;
+
+      expect(repo).toMatchObject({
+        createdAt: "2026-03-05T13:30:28.000Z",
+        updatedAt: "2026-11-09T13:59:53.000Z",
+        pushedAt: "2026-12-02T15:29:17.000Z",
+      });
+    });
+
     it("rejects an owner that is not one path segment before any request", async () => {
       await expect(gh.repos.list("../admin")).rejects.toMatchObject({ status: 400 });
       expect(forge.repos.byOwner).not.toHaveBeenCalled();
@@ -899,6 +920,42 @@ describe("GitHubProvider", () => {
         },
         viewerPermission: "maintain",
       });
+    });
+
+    it("maps activity times as UTC ISO 8601", async () => {
+      forge.repos.get.mockResolvedValueOnce({
+        raw: {
+          ...ghRepo,
+          created_at: "2026-03-05T13:30:28Z",
+          updated_at: "2026-11-09T13:59:53Z",
+          pushed_at: "2026-12-02T15:29:17Z",
+        },
+      });
+
+      const repo = await gh.repos.get({ owner: "octocat", repo: "hello-world" });
+
+      expect(repo).toMatchObject({
+        createdAt: "2026-03-05T13:30:28.000Z",
+        updatedAt: "2026-11-09T13:59:53.000Z",
+        pushedAt: "2026-12-02T15:29:17.000Z",
+      });
+    });
+
+    it("leaves out a time it cannot parse and a null one", async () => {
+      forge.repos.get.mockResolvedValueOnce({
+        raw: {
+          ...ghRepo,
+          created_at: "someday",
+          updated_at: "2026-11-09T13:59:53Z",
+          pushed_at: null,
+        },
+      });
+
+      const repo = await gh.repos.get({ owner: "octocat", repo: "hello-world" });
+
+      expect(repo.updatedAt).toBe("2026-11-09T13:59:53.000Z");
+      expect(repo).not.toHaveProperty("createdAt");
+      expect(repo).not.toHaveProperty("pushedAt");
     });
 
     it("keeps omitted viewer permissions unknown", async () => {

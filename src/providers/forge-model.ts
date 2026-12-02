@@ -34,6 +34,7 @@ import { normalizeCiRunState } from "../ci-run.ts";
 import { threadEventKind } from "../thread-event.ts";
 import { mapBooleanRepositoryPermission } from "../repository-access.ts";
 import { knownMergeMethod, mergeSettings } from "../repository-merge.ts";
+import { repositoryTimes } from "../repository-times.ts";
 import type {
   ChangedFile,
   CiJob,
@@ -168,6 +169,11 @@ export function repositoryFromModel(repo: Repo): Repository {
     viewerPermission: mapBooleanRepositoryPermission(repo.permissions),
     merge: repositoryMerge(repo),
     owner: repo.owner ? ownerFromModel(repo.owner) : { login: ref.owner, avatarUrl: "" },
+    ...repositoryTimes({
+      createdAt: isoOrNull(repo.createdAt),
+      updatedAt: isoOrNull(repo.updatedAt),
+      pushedAt: isoOrNull(repo.pushedAt),
+    }),
   };
 }
 

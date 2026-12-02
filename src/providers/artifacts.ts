@@ -35,6 +35,7 @@ import {
   isCommitSha,
   unreadableEntry,
 } from "../repository-contents.ts";
+import { repositoryTimes } from "../repository-times.ts";
 import type {
   Comment,
   Commit,
@@ -82,6 +83,9 @@ interface ArtifactsRepository {
   /** `artifacts:<namespace>/<repo>` for a fork, null for a repository made here. */
   source: string | null;
   remote: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+  last_push_at?: string | null;
 }
 
 interface ArtifactsCommit {
@@ -206,6 +210,11 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
       viewerPermission: null,
       merge: null,
       owner: this.mapOwner(namespace),
+      ...repositoryTimes({
+        createdAt: repository.created_at,
+        updatedAt: repository.updated_at,
+        pushedAt: repository.last_push_at,
+      }),
     };
   }
 

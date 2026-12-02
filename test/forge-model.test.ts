@@ -550,6 +550,18 @@ describe("repositoryFromModel", () => {
 
     expect(repositoryFromModel(bare)).toMatchObject({ merge: null, viewerPermission: null });
   });
+
+  it("keeps valid activity times and drops a date the forge could not parse", () => {
+    const repo = repositoryFromModel({
+      ...base,
+      createdAt: new Date("2022-11-06T07:24:57+01:00"),
+      updatedAt: new Date("not a date"),
+    });
+
+    expect(repo.createdAt).toBe("2022-11-06T06:24:57.000Z");
+    expect(repo).not.toHaveProperty("updatedAt");
+    expect(repo).not.toHaveProperty("pushedAt");
+  });
 });
 
 describe("issueFromModel", () => {

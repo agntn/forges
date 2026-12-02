@@ -140,6 +140,7 @@ import {
 } from "./github-issue-fields.ts";
 import { mapBooleanRepositoryPermission } from "../repository-access.ts";
 import { mergeSettings } from "../repository-merge.ts";
+import { repositoryTimes } from "../repository-times.ts";
 import { normalizeCiRunState } from "../ci-run.ts";
 import { isPullRequestReview, normalizeReviewState } from "../review.ts";
 import { normalizeChangedFileStatus } from "../changed-file.ts";
@@ -245,6 +246,9 @@ interface GitHubRepo {
   squash_merge_commit_message?: string | null;
   delete_branch_on_merge?: boolean | null;
   owner: GitHubOwner;
+  created_at?: string | null;
+  updated_at?: string | null;
+  pushed_at?: string | null;
 }
 
 /** Pull requests switched off leave nothing to merge, and GitHub says so without push access. */
@@ -1136,6 +1140,11 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
       viewerPermission: mapBooleanRepositoryPermission(raw.permissions),
       merge: mapGitHubMergeSettings(raw),
       owner: this.mapOwner(raw.owner),
+      ...repositoryTimes({
+        createdAt: raw.created_at,
+        updatedAt: raw.updated_at,
+        pushedAt: raw.pushed_at,
+      }),
     };
   }
 

@@ -54,6 +54,7 @@ import {
 } from "../provider.ts";
 import { mapBooleanRepositoryPermission } from "../repository-access.ts";
 import { knownMergeMethod, mergeSettings } from "../repository-merge.ts";
+import { repositoryTimes } from "../repository-times.ts";
 import type {
   RepositoryContents,
   RepositoryContentsOptions,
@@ -335,6 +336,8 @@ interface GiteaRepository {
   default_merge_style?: string | null;
   default_delete_branch_after_merge?: boolean | null;
   owner: GiteaOwner;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 interface GiteaLabel {
@@ -793,6 +796,7 @@ export class GiteaProvider extends ForgeBackedProvider<GiteaRawTypes> {
         },
       ),
       owner: this.mapOwner(raw.owner),
+      ...repositoryTimes({ createdAt: raw.created_at, updatedAt: raw.updated_at }),
     };
   }
 

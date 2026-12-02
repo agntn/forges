@@ -760,6 +760,23 @@ describe("GitLabProvider", () => {
       expect(repo.parent).toBeNull();
     });
 
+    it("reads the last activity as updatedAt and reports no push time", async () => {
+      forge.repos.get.mockResolvedValueOnce({
+        raw: {
+          ...glProject,
+          created_at: "2022-03-21T18:49:22.691Z",
+          updated_at: null,
+          last_activity_at: "2026-12-02T19:10:56.531Z",
+        },
+      });
+
+      const repo = await gl.repos.get({ owner: "gitlab-org", repo: "gitlab-foss" });
+
+      expect(repo.createdAt).toBe("2022-03-21T18:49:22.691Z");
+      expect(repo.updatedAt).toBe("2026-12-02T19:10:56.531Z");
+      expect(repo).not.toHaveProperty("pushedAt");
+    });
+
     it("distinguishes no membership from unavailable permission metadata", async () => {
       forge.repos.get
         .mockResolvedValueOnce({

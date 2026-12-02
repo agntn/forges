@@ -1,0 +1,24 @@
+import type { Repository } from "./types.ts";
+
+/** The activity fields of a repository. */
+export type RepositoryTimes = Pick<Repository, "createdAt" | "updatedAt" | "pushedAt">;
+
+/** Raw platform timestamps, keyed by the field each one fills. */
+type RawRepositoryTimes = Readonly<Partial<Record<keyof RepositoryTimes, string | null>>>;
+
+const FIELDS = ["createdAt", "updatedAt", "pushedAt"] as const;
+
+/**
+ * Each time as UTC ISO 8601, so rows from any platform compare as plain strings.
+ *
+ * @param raw - Timestamps as the platform sent them.
+ * @returns {RepositoryTimes} The parsable ones; anything else is left out.
+ */
+export function repositoryTimes(raw: RawRepositoryTimes): RepositoryTimes {
+  const times: RepositoryTimes = {};
+  for (const field of FIELDS) {
+    const time = Date.parse(raw[field] ?? "");
+    if (!Number.isNaN(time)) times[field] = new Date(time).toISOString();
+  }
+  return times;
+}
