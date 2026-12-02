@@ -47,7 +47,11 @@ function answer(rows: readonly Row[], extra: Record<string, unknown> = {}): Tool
 /* Stands in for both checks tools: a wait holds until the rows settle or its seconds run out. */
 function checkTools(first: ToolResult | Error) {
   const calls: Call[] = [];
-  const ci = { now: first, changed: () => undefined as void };
+  const ci = {
+    now: first,
+    changed: () => undefined as void,
+    pages: {} as Record<string, ToolResult>,
+  };
   const input = Type.Object(
     {
       platform: Type.Optional(Type.String()),
@@ -56,6 +60,7 @@ function checkTools(first: ToolResult | Error) {
       number: Type.Optional(Type.Integer()),
       ref: Type.Optional(Type.String()),
       headSha: Type.Optional(Type.String()),
+      cursor: Type.Optional(Type.String()),
       perPage: Type.Optional(Type.Integer()),
       waitSeconds: Type.Optional(Type.Integer()),
     },
@@ -75,16 +80,21 @@ function checkTools(first: ToolResult | Error) {
         calls.push({ tool: name, args: { ...args }, signal: context.signal });
         const seconds = typeof args.waitSeconds === "number" ? args.waitSeconds : 0;
         if (seconds > 0 && !settled(ci.now)) {
-          await new Promise<void>((resolve) => {
+          await new Promise<void>((resolve, reject) => {
             const timer = setTimeout(resolve, seconds * 1_000);
             ci.changed = () => {
               clearTimeout(timer);
               resolve();
             };
+            context.signal?.addEventListener("abort", () => {
+              clearTimeout(timer);
+              reject(context.signal?.reason);
+            });
           });
         }
         if (ci.now instanceof Error) throw ci.now;
-        return ci.now;
+        const page = typeof args.cursor === "string" ? ci.pages[args.cursor] : undefined;
+        return page ?? ci.now;
       },
     });
   /* Moves CI to a new state, waking a wait that is holding. */
@@ -95,6 +105,7 @@ function checkTools(first: ToolResult | Error) {
   return {
     calls,
     move,
+    pages: ci.pages,
     tools: [tool("forges_pull_requests_checks"), tool("forges_commits_checks")],
   };
 }
@@ -271,12 +282,45 @@ describe("forges_checks_watch", () => {
 
     await watches.tool.execute({ repo: "agntn/forges", number: 7 }, { host: tui });
     await vi.advanceTimersByTimeAsync(1_000);
+    const before = vi.getTimerCount();
     watches.stop();
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(0);
 
+    expect(vi.getTimerCount()).toBeLessThan(before);
+    await vi.runAllTimersAsync();
     expect(host.messages).toEqual([]);
     expect(calls).toHaveLength(2);
-    expect(calls[1]?.signal?.aborted).toBe(true);
+  });
+
+  it("reads every page before it calls the checks passed", async () => {
+    const { move, pages, tools } = checkTools(answer([row("build", null)]));
+    const host = session();
+    const watches = new CheckWatches(tools, host.api);
+    pages.p2 = answer([row("e2e", "failure")]);
+
+    await watches.tool.execute({ repo: "agntn/forges", number: 7 }, { host: tui });
+    move(answer([row("build", "success")], { nextCursor: "p2" }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(host.messages[0]?.message.details.outcome).toBe("failed");
+    expect(host.messages[0]?.message.content).toContain("1 of 2 didn't pass");
+    expect(host.messages[0]?.message.content).toContain("- e2e (id-e2e): failure");
+  });
+
+  it("won't call a set passed when pages are left unread", async () => {
+    const { move, pages, tools } = checkTools(answer([row("build", null)]));
+    const host = session();
+    const watches = new CheckWatches(tools, host.api);
+    for (let page = 2; page <= 25; page += 1) {
+      pages[`p${page}`] = answer([row(`job${page}`, "success")], { nextCursor: `p${page + 1}` });
+    }
+
+    await watches.tool.execute({ repo: "agntn/forges", number: 7 }, { host: tui });
+    move(answer([row("build", "success")], { nextCursor: "p2" }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(host.messages[0]?.message.details.outcome).toBe("error");
+    expect(host.messages[0]?.message.content).toContain("Only the first 20 checks are counted");
   });
 
   it("replaces a watch on the same target, so one push gets one message", async () => {

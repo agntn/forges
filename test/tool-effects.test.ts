@@ -48,6 +48,10 @@ describe("tool effects", () => {
     expect(getToolEffect("forges_auth_reload")).toBe("credentialReload");
     expect(getToolEffect("forges_issues_comments_update")).toBe("remoteUpdate");
     expect(getToolEffect("forges_threads_comments_delete")).toBe("remoteDelete");
+    expect(getToolEffect("forges_checks_watch")).toBe("hostedRead");
+    expect(
+      renderToolCall({ name: "forges_checks_watch", label: "watch", args: {}, options: {} }, {}),
+    ).not.toContain("(write)");
   });
 
   it.each(["forges_future_tool", "toString", "__proto__"])(

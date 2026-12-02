@@ -31,6 +31,7 @@ const MAX_FAILURES = 3;
 const RETRY_MS = 30_000;
 const MIN_ROUND_MS = 10_000;
 const PAGE_SIZE = 100;
+const MAX_PAGES = 20;
 const LISTED_FAILURES = 20;
 const PASSING: readonly unknown[] = ["success", "skipped", "neutral"];
 
@@ -90,6 +91,7 @@ interface CheckState {
   readonly rows: readonly CheckRow[];
   readonly pending: readonly string[];
   readonly more: boolean;
+  readonly cursor: string | undefined;
   readonly sha: string | undefined;
   readonly platform: string;
 }
@@ -223,8 +225,8 @@ export class CheckWatches {
 
   #launch(plan: WatchPlan, signal: AbortSignal): void {
     const tool = this.#checkTool(plan.tool);
-    const read = async (waitSeconds: number) =>
-      await invokeTool(tool, { ...plan.args, perPage: PAGE_SIZE, waitSeconds }, { signal });
+    const read = async (extra: Readonly<Record<string, unknown>>) =>
+      await invokeTool(tool, { ...plan.args, perPage: PAGE_SIZE, ...extra }, { signal });
     watchChecks(read, { plan, signal })
       .then((report) => {
         if (report === undefined || signal.aborted) return undefined;
@@ -422,12 +424,12 @@ function refusal(problem: string, at: string): ToolInputError {
 /**
  * Waits in steps of up to five minutes until the checks settle, time runs out or the session goes.
  *
- * @param read - One checks read with a wait of so many seconds.
+ * @param read - One checks read with extra arguments, a wait or a cursor.
  * @param loop - The plan, and the signal the session aborts.
  * @returns {Promise<WatchReport | undefined>} The report to send, none once aborted.
  */
 async function watchChecks(
-  read: (waitSeconds: number) => Promise<ToolResult>,
+  read: (extra: Readonly<Record<string, unknown>>) => Promise<ToolResult>,
   loop: Readonly<{ plan: WatchPlan; signal: AbortSignal }>,
 ): Promise<WatchReport | undefined> {
   const { plan, signal } = loop;
@@ -437,7 +439,7 @@ async function watchChecks(
     const startedAt = Date.now();
     const left = plan.until - startedAt;
     if (left <= 0) return timedOut(plan, last);
-    const outcome = await readOnce(read, left);
+    const outcome = await readRound(read, left);
     if (signal.aborted) return undefined;
     let pause = MIN_ROUND_MS - (Date.now() - startedAt);
     if ("error" in outcome) {
@@ -475,22 +477,42 @@ async function pauseFor(milliseconds: number, signal: AbortSignal): Promise<void
 }
 
 /**
- * One wait, as a state or the error it ended on.
+ * One wait, then the remaining pages once it settles, as a state or the error it ended on.
  *
  * @param read - The checks read.
  * @param left - Milliseconds the watch has left.
- * @returns {Promise<{ state: CheckState } | { error: unknown }>} What the read gave.
+ * @returns {Promise<{ state: CheckState } | { error: unknown }>} What the reads gave.
  */
-async function readOnce(
-  read: (waitSeconds: number) => Promise<ToolResult>,
+async function readRound(
+  read: (extra: Readonly<Record<string, unknown>>) => Promise<ToolResult>,
   left: number,
 ): Promise<{ state: CheckState } | { error: unknown }> {
   const waitSeconds = Math.max(1, Math.min(STEP_SECONDS, Math.ceil(left / 1_000)));
   try {
-    return { state: checkState((await read(waitSeconds)).details) };
+    const first = checkState((await read({ waitSeconds })).details);
+    return { state: first.settled ? await restOf(read, first) : first };
   } catch (error) {
     return { error };
   }
+}
+
+/**
+ * Settlement covers every page, so the report reads every page too.
+ *
+ * @param read - The checks read.
+ * @param first - The settled first page.
+ * @returns {Promise<CheckState>} The state with the rows of every page.
+ */
+async function restOf(
+  read: (extra: Readonly<Record<string, unknown>>) => Promise<ToolResult>,
+  first: CheckState,
+): Promise<CheckState> {
+  let state = first;
+  for (let page = 1; state.cursor !== undefined && page < MAX_PAGES; page += 1) {
+    const next = checkState((await read({ cursor: state.cursor })).details);
+    state = { ...state, rows: [...state.rows, ...next.rows], more: next.more, cursor: next.cursor };
+  }
+  return state;
 }
 
 /**
@@ -511,6 +533,7 @@ function checkState(details: unknown): CheckState {
       ? wait.pending.filter((name) => typeof name === "string")
       : [],
     more: text(result.nextCursor) !== undefined,
+    cursor: text(result.nextCursor),
     sha: text(result.sha),
     platform: text(answer.platform) ?? "github",
   };
@@ -570,11 +593,14 @@ function settledReport(label: string, state: CheckState): WatchReport {
             : []),
           "forges_ci_jobs_log reads a failed Actions job by its check id.",
         ];
-  if (state.more)
-    lines.push(`Only the first ${PAGE_SIZE} checks are counted; read the rest with a cursor.`);
+  if (state.more) {
+    lines.push(
+      `Only the first ${state.rows.length} checks are counted; read the rest with a cursor.`,
+    );
+  }
   return {
     target: label,
-    outcome: failed.length === 0 ? "passed" : "failed",
+    outcome: failed.length > 0 ? "failed" : state.more ? "error" : "passed",
     failed,
     text: lines.join("\n"),
   };
