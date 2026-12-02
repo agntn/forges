@@ -22,6 +22,7 @@ import type {
   Thread as ForgeThread,
   ThreadKind,
   ThreadRef,
+  Support,
   User as ForgeUser,
 } from "forges";
 
@@ -51,7 +52,8 @@ import {
   type ReferenceSource,
   type ReviewConversation,
 } from "./forge-model.ts";
-import { ForgesError, normalizeError, NotFoundError } from "../errors.ts";
+import { ForgesError, normalizeError, NotFoundError, withHint } from "../errors.ts";
+import { quoted } from "../issue-fields.ts";
 import {
   createForgeClient,
   credentialScope,
@@ -767,6 +769,39 @@ export abstract class ForgeBackedProvider<
     );
   }
 
+  /** Reads the issue first, so a pull request never gets moved. */
+  protected override async transferIssue(issue: IssueRef, target: RepoRef): Promise<Issue> {
+    await this.forgeCall(async (forge) => {
+      if (lacksSupport(forge.capabilities.threads.transfer)) {
+        throw new ForgesError(`${forge.forge} does not support threads.transfer`, {
+          status: 501,
+          platform: this.#platform,
+        });
+      }
+    });
+    await this.getIssue(issue);
+    const moved = await this.forgeCall((forge) =>
+      forge.threads.transfer(
+        this.threadRef(forge, { ...issue, kind: "issue" }),
+        this.repoRef(forge, target),
+      ),
+    ).catch((error: unknown) => {
+      if (!(error instanceof NotFoundError)) throw error;
+      throw new NotFoundError(
+        `Repository ${quoted(`${target.owner}/${target.repo}`)} not found, or this token can't see it`,
+        { platform: this.#platform, originalError: error },
+      );
+    });
+    const number = /^\d+$/.test(moved.number) ? Number(moved.number) : moved.number;
+    return this.getIssue({ ...target, number }).catch((error: unknown) => {
+      const failure = normalizeError(error, this.#platform);
+      throw withHint(
+        failure,
+        `The issue already moved to ${quoted(`${target.owner}/${target.repo}#${number}`)}, so read it there instead of moving it again.`,
+      );
+    });
+  }
+
   #updateComment(
     thread: KindedThread,
     { commentId, body }: Readonly<UpdateCommentInput & { commentId: string }>,
@@ -985,6 +1020,11 @@ function positionOf(cursor: Cursor | undefined, origin?: string): PagePosition |
   }
   if (cursor?.token) return { token: cursor.token };
   return undefined;
+}
+
+/** The rule of `isUnsupported` from `forges`, whose root import would load every forge. */
+function lacksSupport(support: Support): boolean {
+  return support === false || support === "not_applicable";
 }
 
 function isUnsupported(error: unknown): boolean {

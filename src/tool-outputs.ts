@@ -161,6 +161,7 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_issues_create: anything,
     forges_issues_update: anything,
     forges_issues_sub_issues: answer(page(Type.Object({ ...issue, ...repository }))),
+    forges_issues_transfer: anything,
     forges_issues_sub_issues_add: anything,
     forges_issues_sub_issues_remove: anything,
     forges_pull_requests_list: answer(page(Type.Object(pullRequest))),

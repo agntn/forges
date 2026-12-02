@@ -175,6 +175,19 @@ function dismissApprovalMessage(
   ].join("\n");
 }
 
+/** Names both ends: the issue leaves under one number and lands under another. */
+function transferApprovalMessage(
+  params: Resolved<ForgesTools.TransferIssueParams>,
+  target: Readonly<ForgesTools.RepositoryTarget>,
+): string {
+  return [
+    `Repository  ${approvalField(params.owner)}/${approvalField(params.repo)} on ${platformLabels[params.platform]}`,
+    ...accountLine(params.account),
+    `Number      #${params.number}`,
+    `Move to     ${approvalField(target.owner)}/${approvalField(target.repo)}`,
+  ].join("\n");
+}
+
 type CommentTarget = Resolved<ForgesTools.DeleteCommentParams> &
   Partial<Pick<ForgesTools.UpdateThreadCommentParams, "threadId" | "body">>;
 
@@ -233,6 +246,11 @@ const confirm: Record<string, PiConfirm> = {
     title: "Update issue?",
     message: updateApprovalMessage(await resolved<ForgesTools.UpdateIssueParams>(input)),
   }),
+  forges_issues_transfer: async (input) => {
+    const params = await resolved<ForgesTools.TransferIssueParams>(input);
+    const target = (await loadToolOperations()).transferTarget(params);
+    return { title: "Transfer issue?", message: transferApprovalMessage(params, target) };
+  },
   forges_pull_requests_create: async (input) => ({
     title: "Create pull request?",
     message: pullRequestApprovalMessage(await resolved<ForgesTools.CreatePullRequestParams>(input)),

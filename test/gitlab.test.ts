@@ -1939,6 +1939,60 @@ describe("GitLabProvider", () => {
     });
   });
 
+  describe("issues.transfer", () => {
+    it("moves the issue and reads it back in the target project", async () => {
+      mockProjectResolve(278964);
+      mocks.client.mockResolvedValueOnce(glIssue);
+      mockProjectResolve(13083);
+      mocks.client.mockResolvedValueOnce({
+        ...glIssue,
+        iid: 4,
+        web_url: "https://gitlab.com/gitlab-org/gitlab/-/issues/4",
+      });
+      forge.threads.transfer.mockResolvedValueOnce({
+        forge: "gitlab",
+        instance: "gitlab.com",
+        repo: { owner: "gitlab-org", name: "gitlab" },
+        kind: "issue",
+        number: "4",
+      });
+
+      const issue = await gl.issues.transfer(
+        { owner: "gitlab-org", repo: "gitlab-foss", number: 15 },
+        { owner: "gitlab-org", repo: "gitlab" },
+      );
+
+      expect(forge.threads.transfer).toHaveBeenCalledWith(
+        {
+          forge: "gitlab",
+          instance: "gitlab.com",
+          repo: repoRef(forge, { owner: "gitlab-org", name: "gitlab-foss" }),
+          kind: "issue",
+          number: "15",
+        },
+        repoRef(forge, { owner: "gitlab-org", name: "gitlab" }),
+      );
+      expect(mocks.client).toHaveBeenLastCalledWith("/projects/13083/issues/4");
+      expect(issue).toMatchObject({
+        number: 4,
+        url: "https://gitlab.com/gitlab-org/gitlab/-/issues/4",
+      });
+    });
+
+    it("never moves an issue it could not read", async () => {
+      mockProjectResolve(278964);
+      mocks.client.mockRejectedValueOnce(makeFetchError(404));
+
+      await expect(
+        gl.issues.transfer(
+          { owner: "gitlab-org", repo: "gitlab-foss", number: 15 },
+          { owner: "gitlab-org", repo: "gitlab" },
+        ),
+      ).rejects.toMatchObject({ status: 404, platform: "gitlab" });
+      expect(forge.threads.transfer).not.toHaveBeenCalled();
+    });
+  });
+
   describe("issues.create", () => {
     it("maps body, labels, and a single assignee", async () => {
       mockProjectResolve(278964);

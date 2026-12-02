@@ -1138,6 +1138,8 @@ export interface IssueResource {
   addSubIssue(issue: IssueRef, input: AddSubIssueInput): Promise<Issue>;
   /** Takes a child off `issue`, leaving it an ordinary issue, and returns the parent. */
   removeSubIssue(issue: IssueRef, input: SubIssueInput): Promise<Issue>;
+  /** Moves the issue to `target` and returns it there, under its new number. */
+  transfer(issue: IssueRef, target: RepoRef): Promise<Issue>;
 }
 
 /**

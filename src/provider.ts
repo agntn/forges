@@ -792,6 +792,19 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
 
         return this.removeSubIssue(issue, input);
       },
+      transfer: async (issue, target) => {
+        this.#assertIssue(issue, "issues.transfer");
+        assertInput(target, { call: "issues.transfer", shape: REPO_REF });
+        if (
+          target.owner.toLowerCase() === issue.owner.toLowerCase() &&
+          target.repo.toLowerCase() === issue.repo.toLowerCase()
+        ) {
+          throw this.#refusal(
+            `Issue ${issue.number} is already in ${quoted(`${issue.owner}/${issue.repo}`)}`,
+          );
+        }
+        return this.transferIssue(issue, target);
+      },
     };
     this.pullRequests = {
       searchGlobal: async (query, options) => {
@@ -1478,6 +1491,9 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
   }
   protected removeSubIssue(_issue: IssueRef, _input: SubIssueInput): Promise<Issue> {
     return this.#unsupported("Sub-issues are not supported by this provider");
+  }
+  protected transferIssue(_issue: IssueRef, _target: RepoRef): Promise<Issue> {
+    return this.#unsupported("Transferring issues is not supported by this provider");
   }
   protected listPullRequestReactions(
     _pull: IssueRef,

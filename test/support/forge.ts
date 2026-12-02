@@ -35,6 +35,7 @@ export function createFakeForge(forge: string, instance: string) {
     forge,
     instance,
     refreshCapabilities: vi.fn(async () => ({})),
+    capabilities: { threads: { transfer: true } as Record<string, unknown> },
     request: vi.fn(),
     repos: { get: vi.fn(), byOwner: vi.fn(), labels: vi.fn() },
     users: { get: vi.fn(), me: vi.fn() },
@@ -50,6 +51,7 @@ export function createFakeForge(forge: string, instance: string) {
       events: vi.fn(),
       updateComment: vi.fn(),
       deleteComment: vi.fn(),
+      transfer: vi.fn(),
     },
   };
 }

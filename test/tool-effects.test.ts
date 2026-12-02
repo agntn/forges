@@ -7,6 +7,7 @@ const writes = [
   "forges_releases_update",
   "forges_issues_create",
   "forges_issues_update",
+  "forges_issues_transfer",
   "forges_issues_sub_issues_add",
   "forges_issues_sub_issues_remove",
   "forges_issues_comments_create",
@@ -35,6 +36,7 @@ describe("tool effects", () => {
     expect(getToolEffect("forges_releases_create")).toBe("remoteCreate");
     expect(getToolEffect("forges_releases_update")).toBe("remoteUpdate");
     expect(getToolEffect("forges_issues_update")).toBe("remoteUpdate");
+    expect(getToolEffect("forges_issues_transfer")).toBe("remoteUpdate");
     expect(getToolEffect("forges_pull_requests_update")).toBe("remoteUpdate");
     expect(getToolEffect("forges_pull_requests_merge")).toBe("remoteUpdate");
     expect(getToolEffect("forges_pull_requests_reviews_dismiss")).toBe("remoteUpdate");
