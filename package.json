@@ -115,8 +115,9 @@
   "scripts": {
     "build": "obuild",
     "dev": "obuild --stub",
-    "test": "vp test watch",
+    "test": "vp test run",
     "test:run": "vp test run",
+    "test:watch": "vp test watch",
     "test:packed": "node --experimental-strip-types test/eval-packed-extensions.mjs",
     "fmt": "vp lint --fix && vp fmt",
     "lint": "vp lint --deny-warnings && vp fmt --check",
