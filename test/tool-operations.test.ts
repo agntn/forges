@@ -192,17 +192,11 @@ const mocks = vi.hoisted(() => {
             }
             return { number, state: "closed", assignees: [], updatedBy: login };
           }),
-          transfer: vi.fn(
-            async (
-              issue: { owner: string; repo: string; number: number },
-              target: { owner: string; repo: string },
-            ) => ({
-              number: 371,
-              url: `https://github.com/${target.owner}/${target.repo}/issues/371`,
-              movedFrom: `${issue.owner}/${issue.repo}#${issue.number}`,
-              transferredBy: login,
-            }),
-          ),
+          transfer: vi.fn(async (_issue: unknown, target: { owner: string; repo: string }) => ({
+            number: 371,
+            url: `https://github.com/${target.owner}/${target.repo}/issues/371`,
+            transferredBy: login,
+          })),
           /** Issue 1 has a second page, issue 2 ends here. */
           listEvents: vi.fn(async ({ number }: { number: number }) => ({
             items: [],
@@ -266,11 +260,14 @@ const issueParams = {
 } as const;
 
 /** The issues resource of the provider the last call created. */
-function lastIssues(): Record<"create" | "update", ReturnType<typeof vi.fn>> {
+function lastIssues(): Record<"create" | "update" | "transfer", ReturnType<typeof vi.fn>> {
   const created = mocks.createProvider.mock.results.at(-1);
   if (created === undefined) throw new Error("No provider was created");
-  return (created.value as { issues: Record<"create" | "update", ReturnType<typeof vi.fn>> })
-    .issues;
+  return (
+    created.value as {
+      issues: Record<"create" | "update" | "transfer", ReturnType<typeof vi.fn>>;
+    }
+  ).issues;
 }
 
 beforeEach(() => {
@@ -475,10 +472,13 @@ describe("configured provider", () => {
       account: "oritwoen",
     });
 
+    expect(lastIssues().transfer).toHaveBeenCalledWith(
+      { owner: "agntn", repo: "chains", number: 106 },
+      { owner: slug.split("/")[0], repo: "keys" },
+    );
     expect(moved.details.result).toMatchObject({
       number: 371,
       url: `https://github.com/${slug}/issues/371`,
-      movedFrom: "agntn/chains#106",
       transferredBy: "oritwoen",
     });
   });
@@ -492,9 +492,12 @@ describe("configured provider", () => {
       targetOwner: "parent/child",
     });
 
+    expect(lastIssues().transfer).toHaveBeenCalledWith(
+      { owner: "grp", repo: "old", number: 15 },
+      { owner: "parent/child", repo: "project" },
+    );
     expect(moved.details.result).toMatchObject({
       url: "https://github.com/parent/child/project/issues/371",
-      movedFrom: "grp/old#15",
     });
   });
 
