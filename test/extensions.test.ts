@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { toolEffects } from "../extensions/shared/tool-effects.ts";
+import { extensionToolEffects, toolEffects } from "../extensions/shared/tool-effects.ts";
 import type {
   ExtensionAPI as OmpExtensionAPI,
   ExtensionContext as OmpExtensionContext,
@@ -345,8 +345,10 @@ describe("Forges Pi extension", () => {
   it("registers all tools and gives the shared rules once", async () => {
     const tools = await registerPiTools();
 
-    expect([...tools.keys()]).toEqual(toolNames);
-    expect([...tools.keys()].sort()).toEqual(Object.keys(toolEffects).sort());
+    expect([...tools.keys()]).toEqual([...toolNames, "forges_checks_watch"]);
+    expect([...tools.keys()].sort()).toEqual(
+      [...Object.keys(toolEffects), ...Object.keys(extensionToolEffects)].sort(),
+    );
     const rules = [...tools.values()].flatMap((tool) => tool.promptGuidelines ?? []);
     expect(rules.filter((line) => line.includes("gh api"))).toEqual([
       "Prefer forges_* tools over gh api, curl, and raw URLs.",
@@ -2036,8 +2038,10 @@ describe("Forges OMP extension", () => {
     const { label, tools } = await registerOmpTools();
 
     expect(label).toBe("Forges");
-    expect([...tools.keys()]).toEqual(toolNames);
-    expect([...tools.keys()].sort()).toEqual(Object.keys(toolEffects).sort());
+    expect([...tools.keys()]).toEqual([...toolNames, "forges_checks_watch"]);
+    expect([...tools.keys()].sort()).toEqual(
+      [...Object.keys(toolEffects), ...Object.keys(extensionToolEffects)].sort(),
+    );
     for (const tool of tools.values()) {
       expect(tool.renderCall).toBeTypeOf("function");
       expect(tool.renderResult).toBeTypeOf("function");

@@ -154,7 +154,7 @@ async function registerPackedExtension(extensionPath, api) {
       handlers.set(name, handler);
     },
   });
-  assert.deepEqual([...tools.keys()], expectedToolNames);
+  assert.deepEqual([...tools.keys()], [...expectedToolNames, "forges_checks_watch"]);
   tools.handlers = handlers;
   return tools;
 }

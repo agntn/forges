@@ -17,6 +17,7 @@ import {
   renderToolResult,
   type StatusTheme,
 } from "../shared/tui.ts";
+import { CheckWatches } from "../shared/check-watch.ts";
 import { REPOSITORY_SECTION, repositoryContext } from "../shared/repository-context.ts";
 
 /** Source in a checkout, the build in the package; both imports stay literal for OMP to see. */
@@ -58,7 +59,9 @@ export default async function forgesOmpExtension(pi: ExtensionAPI): Promise<void
     };
   }
 
-  const tools = (await loadTools()).forgesTools();
+  const forges = (await loadTools()).forgesTools();
+  const watches = new CheckWatches(forges, pi);
+  const tools = [...forges, watches.tool];
   registerOmpTools(pi, tools, {
     Text,
     renderers: Object.fromEntries(
@@ -66,4 +69,10 @@ export default async function forgesOmpExtension(pi: ExtensionAPI): Promise<void
     ),
   });
   pi.on("before_agent_start", appendRepositorySection);
+  pi.on("session_start", (_event, ctx) => {
+    watches.restore(ctx.sessionManager.getBranch(), ctx);
+  });
+  pi.on("session_shutdown", () => {
+    watches.stop();
+  });
 }
