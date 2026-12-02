@@ -192,11 +192,17 @@ const mocks = vi.hoisted(() => {
             }
             return { number, state: "closed", assignees: [], updatedBy: login };
           }),
-          transfer: vi.fn(async (_issue: unknown, target: { owner: string; repo: string }) => ({
-            number: 371,
-            url: `https://github.com/${target.owner}/${target.repo}/issues/371`,
-            transferredBy: login,
-          })),
+          transfer: vi.fn(
+            async (
+              issue: { owner: string; repo: string; number: number },
+              target: { owner: string; repo: string },
+            ) => ({
+              number: 371,
+              url: `https://github.com/${target.owner}/${target.repo}/issues/371`,
+              movedFrom: `${issue.owner}/${issue.repo}#${issue.number}`,
+              transferredBy: login,
+            }),
+          ),
           /** Issue 1 has a second page, issue 2 ends here. */
           listEvents: vi.fn(async ({ number }: { number: number }) => ({
             items: [],
@@ -472,6 +478,7 @@ describe("configured provider", () => {
     expect(moved.details.result).toMatchObject({
       number: 371,
       url: `https://github.com/${slug}/issues/371`,
+      movedFrom: "agntn/chains#106",
       transferredBy: "oritwoen",
     });
   });
@@ -487,6 +494,7 @@ describe("configured provider", () => {
 
     expect(moved.details.result).toMatchObject({
       url: "https://github.com/parent/child/project/issues/371",
+      movedFrom: "grp/old#15",
     });
   });
 

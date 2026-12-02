@@ -51,7 +51,7 @@ import {
   type ReferenceSource,
   type ReviewConversation,
 } from "./forge-model.ts";
-import { ForgesError, normalizeError, NotFoundError } from "../errors.ts";
+import { ForgesError, normalizeError, NotFoundError, withHint } from "../errors.ts";
 import { quoted } from "../issue-fields.ts";
 import {
   createForgeClient,
@@ -786,9 +786,9 @@ export abstract class ForgeBackedProvider<
     const number = /^\d+$/.test(moved.number) ? Number(moved.number) : moved.number;
     return this.getIssue({ ...target, number }).catch((error: unknown) => {
       const failure = normalizeError(error, this.#platform);
-      throw new ForgesError(
-        `Issue moved to ${quoted(`${target.owner}/${target.repo}#${number}`)}, but reading it there failed: ${failure.message}`,
-        { status: failure.status, platform: this.#platform, originalError: failure },
+      throw withHint(
+        failure,
+        `The issue already moved to ${quoted(`${target.owner}/${target.repo}#${number}`)}, so read it there instead of moving it again.`,
       );
     });
   }

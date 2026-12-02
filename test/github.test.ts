@@ -6059,8 +6059,26 @@ describe("GitHubProvider", () => {
 
       await expect(failure).rejects.toMatchObject({ status: 404 });
       await expect(failure).rejects.toThrow(
-        'Issue moved to "agntn/keys#371", but reading it there failed',
+        'The issue already moved to "agntn/keys#371", so read it there instead of moving it again.',
       );
+    });
+
+    it("keeps the retry window when reading the moved issue hits a rate limit", async () => {
+      const limited = makeFetchError(403, "API rate limit exceeded");
+      limited.response?.headers.set("Retry-After", "42");
+      mocks.client.mockResolvedValueOnce(ghIssue).mockRejectedValueOnce(limited);
+      forge.threads.transfer.mockResolvedValueOnce({
+        forge: "github",
+        instance: "github.com",
+        repo: { owner: "agntn", name: "keys" },
+        kind: "issue",
+        number: "371",
+      });
+
+      const failure = await gh.issues.transfer(source, target).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(RateLimitError);
+      expect(failure).toMatchObject({ retryAfter: 42 });
     });
 
     it("refuses a pull request before anything moves", async () => {
