@@ -38,6 +38,7 @@ import {
   commitSummaryFromModel,
   eventFromModel,
   issueFromModel,
+  labelFromModel,
   ownerFromModel,
   pullRequestFromModel,
   releaseFromModel,
@@ -91,7 +92,9 @@ import type {
   ListCiJobsOptions,
   ListCiRunsOptions,
   ListCommitOptions,
+  Label,
   ListEventOptions,
+  ListLabelsOptions,
   ListOptions,
   ListReleasesOptions,
   ListTagsOptions,
@@ -427,6 +430,19 @@ export abstract class ForgeBackedProvider<
       this.forgePage(
         forge.contents.tags(this.repoRef(forge, repo), this.forgePageOptions(options)),
         (tag) => this.mapTag(this.forgePayload(tag) as never),
+      ),
+    );
+  }
+
+  /** Maps the model, not `raw`, since `forges` already strips GitLab's `#` from a color. */
+  protected override listLabels(
+    repo: RepoRef,
+    options?: Positioned<ListLabelsOptions>,
+  ): Promise<ContinuedPage<Label>> {
+    return this.forgeCall((forge) =>
+      this.forgePage(
+        forge.repos.labels(this.repoRef(forge, repo), this.forgePageOptions(options)),
+        labelFromModel,
       ),
     );
   }

@@ -18,6 +18,7 @@ import type {
   CommitSignature,
   EventDetail,
   ForgeEvent,
+  Label as ForgeLabel,
   Release as ForgeRelease,
   Repo,
   Review,
@@ -46,6 +47,7 @@ import type {
   EventReference,
   Issue,
   IssueNumber,
+  Label,
   Owner,
   PullRequest,
   PullRequestCheck,
@@ -239,6 +241,16 @@ export function releaseFromModel(release: ForgeRelease): Release {
 /** A forge that names no commit for a tag on a tree or blob sends an empty sha. */
 export function tagFromModel(tag: ForgeTag): Tag {
   return { name: tag.name, sha: tag.sha || null };
+}
+
+/** Anything but six hex digits, with or without a `#`, is a null color. */
+export function labelFromModel(label: ForgeLabel): Label {
+  const color = label.colour?.replace(/^#/, "") ?? "";
+  return {
+    name: label.name,
+    color: /^[0-9a-f]{6}$/i.test(color) ? color : null,
+    description: label.description ?? "",
+  };
 }
 
 export function commitSummaryFromModel(commit: ForgeCommit): CommitSummary {

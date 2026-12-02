@@ -84,6 +84,8 @@ import type {
   ListPullRequestFilesOptions,
   ListPullRequestReviewsOptions,
   ListReactionOptions,
+  Label,
+  ListLabelsOptions,
   ListReleasesOptions,
   ListRepositoryTreeOptions,
   ListTagsOptions,
@@ -751,6 +753,11 @@ export interface ListTagsParams extends RepositoryParams {
   perPage?: number;
 }
 
+export interface ListLabelsParams extends RepositoryParams {
+  cursor?: string;
+  perPage?: number;
+}
+
 export interface GetReleaseParams extends RepositoryParams, ReleaseNotesOptions {
   tag: string;
 }
@@ -1407,6 +1414,16 @@ export async function listTags(args: ListTagsParams): Promise<ForgesToolResult<P
   const provider = await readProvider(params.platform);
   const tags = await provider.repos.listTags(repoOf(params), options);
   return result(tags, { platform: params.platform });
+}
+
+export async function listLabels(
+  args: ListLabelsParams,
+): Promise<ForgesToolResult<PageResult<Label>>> {
+  const params = repositoryTarget(args);
+  const options: ListLabelsOptions = { cursor: params.cursor, perPage: params.perPage };
+  const provider = await readProvider(params.platform);
+  const labels = await provider.repos.listLabels(repoOf(params), options);
+  return result(labels, { platform: params.platform });
 }
 
 export async function getCommit(args: GetCommitParams): Promise<ForgesToolResult<Commit>> {

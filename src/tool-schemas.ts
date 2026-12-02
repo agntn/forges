@@ -488,6 +488,7 @@ export function forgesToolSchemas() {
     maxChars: maxChars("log"),
   });
   const listTagsParameters = closed({ platform, owner, repo, cursor, perPage });
+  const listLabelsParameters = closed({ platform, owner, repo, cursor, perPage });
   const listReleasesParameters = closed({ platform, owner, repo, cursor, perPage });
   const releaseParameters = closed({
     platform,
@@ -838,7 +839,11 @@ export function forgesToolSchemas() {
     repo,
     title: Type.String({ description: "Issue title", minLength: 1 }),
     body: Type.String({ description: "Issue body" }),
-    labels: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
+    labels: Type.Optional(
+      Type.Array(Type.String({ minLength: 1 }), {
+        description: "Label names as forges_repos_labels lists them",
+      }),
+    ),
     assignees,
     type: issueType,
     fields: issueFields(),
@@ -1110,6 +1115,7 @@ export function forgesToolSchemas() {
     listCiJobsParameters,
     ciJobLogParameters,
     listTagsParameters,
+    listLabelsParameters,
     listReleasesParameters,
     releaseParameters,
     createReleaseParameters,

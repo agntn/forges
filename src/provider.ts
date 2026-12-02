@@ -47,6 +47,7 @@ import type {
   IssueFields,
   IssueRef,
   IssueResource,
+  Label,
   RepoRef,
   ListCiJobsOptions,
   ListCiRunsOptions,
@@ -55,6 +56,7 @@ import type {
   ListCommitOptions,
   ListContributionTemplatesOptions,
   ListEventOptions,
+  ListLabelsOptions,
   ListOptions,
   ListPullRequestChecksOptions,
   ListPullRequestFilesOptions,
@@ -439,6 +441,13 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
         return this.#paged(
           { listing: "repos.listTags", subject: [ref.owner, ref.repo], options },
           (positioned) => this.listTags(ref, positioned),
+        );
+      },
+      listLabels: async (ref, options) => {
+        assertRepoRef(ref, "repos.listLabels");
+        return this.#paged(
+          { listing: "repos.listLabels", subject: [ref.owner, ref.repo], options },
+          (positioned) => this.listLabels(ref, positioned),
         );
       },
       listTree: async (ref, options = {}) => {
@@ -1170,6 +1179,12 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     _options?: Positioned<ListTagsOptions>,
   ): Promise<ContinuedPage<Tag>> {
     return this.#unsupported("Tag listing is not supported by this provider");
+  }
+  protected listLabels(
+    _repo: RepoRef,
+    _options?: Positioned<ListLabelsOptions>,
+  ): Promise<ContinuedPage<Label>> {
+    return this.#unsupported("Label listing is not supported by this provider");
   }
   protected listRepositoryTree(
     _repo: RepoRef,

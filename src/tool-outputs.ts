@@ -125,6 +125,7 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_repos_contents: anything,
     forges_repos_tags: anyPage,
     forges_repos_tree: anyPage,
+    forges_repos_labels: anyPage,
     forges_contribution_templates_list: anyPage,
     forges_contribution_templates_get: anything,
     forges_code_search: anySearch,

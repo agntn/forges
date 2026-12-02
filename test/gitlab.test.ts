@@ -917,6 +917,33 @@ describe("GitLabProvider", () => {
 
   // --- CI runs ---
 
+  describe("repos.listLabels", () => {
+    it("asks for a token when GitLab refuses labels to an anonymous reader", async () => {
+      forge.repos.labels.mockReturnValueOnce(
+        failing(
+          Object.assign(new Error("gitlab does not support repos.labels"), {
+            name: "UnsupportedOperationError",
+          }),
+        ),
+      );
+      forge.repos.labels.mockReturnValueOnce(
+        failing(
+          Object.assign(new Error("gitlab does not support repos.labels"), {
+            name: "UnsupportedOperationError",
+          }),
+        ),
+      );
+
+      await expect(
+        new GitLabProvider({ token: "" }).repos.listLabels({ owner: "gitlab-org", repo: "cli" }),
+      ).rejects.toMatchObject({
+        status: 501,
+        message:
+          "gitlab does not support repos.labels without a token; pass one if this forge serves it to signed-in accounts only",
+      });
+    });
+  });
+
   describe("repos.listTags", () => {
     const glTag = {
       name: "v1.121.0",

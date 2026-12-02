@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => {
     readContents: vi.fn(),
     listTags: vi.fn(),
     listTree: vi.fn(),
+    listLabels: vi.fn(),
   };
   const contributionTemplates = { list: vi.fn(), get: vi.fn() };
   const code = { search: vi.fn() };
@@ -112,6 +113,7 @@ const toolNames = [
   "forges_repos_contents",
   "forges_repos_tags",
   "forges_repos_tree",
+  "forges_repos_labels",
   "forges_contribution_templates_list",
   "forges_contribution_templates_get",
   "forges_code_search",
@@ -2411,6 +2413,26 @@ describe("forges MCP server", () => {
         cursor: undefined,
         perPage: 1,
       },
+    );
+    expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: page });
+  });
+
+  it("lists labels from an owner/name slug, page and all", async () => {
+    const page = {
+      items: [{ name: "enhancement", color: "a2eeef", description: "New feature or request" }],
+      nextCursor: "next",
+    };
+    mocks.repos.listLabels.mockResolvedValue(page);
+    const client = await connectTestClient();
+
+    const response = await client.callTool({
+      name: "forges_repos_labels",
+      arguments: { repo: "agntn/forges", perPage: 1 },
+    });
+
+    expect(mocks.repos.listLabels).toHaveBeenCalledWith(
+      { owner: "agntn", repo: "forges" },
+      { cursor: undefined, perPage: 1 },
     );
     expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: page });
   });

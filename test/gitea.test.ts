@@ -824,6 +824,46 @@ describe("Gitea Provider", () => {
     });
   });
 
+  describe("repos.listLabels", () => {
+    it("lists the repository's own labels with their counted pages", async () => {
+      forge.repos.labels.mockReturnValueOnce(
+        listing({
+          items: [
+            {
+              name: "backport/v1.19",
+              colour: "bfe5bf",
+              description: "Scheduled for backport to Forgejo v1.19",
+              raw: {},
+            },
+          ],
+          total: 107,
+          cursor: { nextUrl: "https://codeberg.org/api/v1/repos/forgejo/forgejo/labels?page=2" },
+        }),
+      );
+
+      const result = await provider.repos.listLabels(
+        { owner: "forgejo", repo: "forgejo" },
+        { perPage: 1 },
+      );
+
+      expect(forge.repos.labels).toHaveBeenCalledWith(
+        repoRef(forge, { owner: "forgejo", name: "forgejo" }),
+        { perPage: 1 },
+      );
+      expect(result).toEqual({
+        items: [
+          {
+            name: "backport/v1.19",
+            color: "bfe5bf",
+            description: "Scheduled for backport to Forgejo v1.19",
+          },
+        ],
+        totalCount: 107,
+        nextCursor: expect.any(String),
+      });
+    });
+  });
+
   describe("repos.listTree", () => {
     const sha = "308810cdd17e3edf928d38c5d410acf2c7aa7618";
     const page = (paths: string[], more: boolean) => ({

@@ -220,6 +220,16 @@ function defineTools(): ToolDefinition[] {
         call(signal, (operations) => operations.listRepositoryTree(args)),
     }),
     defineTool({
+      name: "forges_repos_labels",
+      title: forgeToolTitle("forges_repos_labels", "List Repository Labels"),
+      description:
+        "List the labels one repository offers its issues and pull requests, each with name, color (six hex digits, null when the forge sends none) and description. These are the names forges_issues_create, forges_issues_update and forges_pull_requests_update take, so check here before guessing one. Gitea lists only the repository's own labels, not the ones its organization adds; GitLab answers only with a token. Results are paged: pass nextCursor back as cursor instead of assuming the first page is everything.",
+      snippet: "List the labels a repository offers, before setting one on an issue.",
+      ...effect("forges_repos_labels"),
+      input: schemas.listLabelsParameters,
+      execute: (args, { signal }) => call(signal, (operations) => operations.listLabels(args)),
+    }),
+    defineTool({
       name: "forges_contribution_templates_list",
       title: forgeToolTitle("forges_contribution_templates_list", "List Contribution Templates"),
       description:

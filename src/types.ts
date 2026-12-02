@@ -611,6 +611,21 @@ export interface ListTagsOptions {
   perPage?: number;
 }
 
+/** One label a repository's issues can carry. */
+export interface Label {
+  name: string;
+  /** Six hex digits without the leading `#`, or null when the forge sends none. */
+  color: string | null;
+  /** Empty when the label has none. */
+  description: string;
+}
+
+/** List options for repository labels. */
+export interface ListLabelsOptions {
+  cursor?: string;
+  perPage?: number;
+}
+
 /** Input for creating a release. */
 export interface CreateReleaseInput {
   tag: string;
@@ -1022,6 +1037,7 @@ export interface RepositoryResource {
     options: RepositoryContentsOptions & { path: string },
   ): Promise<RepositoryContents>;
   listTags(repo: RepoRef, options?: ListTagsOptions): Promise<PageResult<Tag>>;
+  listLabels(repo: RepoRef, options?: ListLabelsOptions): Promise<PageResult<Label>>;
   listTree(repo: RepoRef, options?: ListRepositoryTreeOptions): Promise<RepositoryTreePage>;
 }
 

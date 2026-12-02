@@ -8,6 +8,7 @@ import {
   changedFileFromModel,
   ciRunFromModel,
   issueFromModel,
+  labelFromModel,
   repositoryFromModel,
   reviewConversations,
   tagFromModel,
@@ -595,6 +596,21 @@ describe("small model mappers", () => {
     expect(tagFromModel({ name: "tree-tag", sha: "", raw: {} })).toEqual({
       name: "tree-tag",
       sha: null,
+    });
+  });
+
+  it.each([
+    ["d73a4a", "d73a4a"],
+    ["#FBCA04", "FBCA04"],
+    ["", null],
+    [undefined, null],
+    ["red", null],
+    ["#d73a4a00", null],
+  ])("reads the label color %j as %j", (colour, color) => {
+    expect(labelFromModel({ name: "bug", ...(colour === undefined ? {} : { colour }) })).toEqual({
+      name: "bug",
+      color,
+      description: "",
     });
   });
 
