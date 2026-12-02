@@ -93,6 +93,8 @@ interface CheckState {
   readonly more: boolean;
   readonly cursor: string | undefined;
   readonly sha: string | undefined;
+  /** The head a pull request still points at when it isn't the headSha asked for. */
+  readonly staleHead: string | undefined;
   readonly platform: string;
 }
 
@@ -534,6 +536,7 @@ function checkState(details: unknown): CheckState {
       : [],
     more: text(result.nextCursor) !== undefined,
     cursor: text(result.nextCursor),
+    staleHead: text(result.staleHead),
     sha: text(result.sha),
     platform: text(answer.platform) ?? "github",
   };
@@ -614,6 +617,11 @@ function settledReport(label: string, state: CheckState): WatchReport {
  * @returns {WatchReport} The report.
  */
 function timedOut(plan: WatchPlan, last: CheckState | undefined): WatchReport {
+  if (last?.staleHead !== undefined) {
+    const head = sanitizeLine(last.staleHead);
+    const text = `${WATCH_TOOL}: stopped watching checks on ${plan.label} at its deadline: the pull request still points at ${head}, not at headSha. Watch again with the head it reports.`;
+    return { target: plan.label, outcome: "timedOut", failed: [], text };
+  }
   if (last !== undefined && last.rows.length === 0) {
     const text = `${WATCH_TOOL}: no check showed up on ${plan.label} before the deadline; maybe it has no CI.`;
     return { target: plan.label, outcome: "noChecks", failed: [], text };

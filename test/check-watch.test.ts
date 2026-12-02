@@ -260,6 +260,23 @@ describe("forges_checks_watch", () => {
     expect(calls.map((call) => call.args.waitSeconds)).toEqual([undefined, 300, 120]);
   });
 
+  it("names the head a pull request still points at instead of calling it a repo without CI", async () => {
+    const stale = { wait: { settled: false, pending: [] }, staleHead: "d".repeat(40) };
+    const { tools } = checkTools(answer([], stale));
+    const host = session();
+    const watches = new CheckWatches(tools, host.api);
+
+    await watches.tool.execute(
+      { repo: "agntn/forges", number: 7, headSha: "e".repeat(40), minutes: 7 },
+      { host: tui },
+    );
+    await vi.runAllTimersAsync();
+
+    expect(host.messages[0]?.message.details.outcome).toBe("timedOut");
+    expect(host.messages[0]?.message.content).toContain(`still points at ${"d".repeat(40)}`);
+    expect(host.messages[0]?.message.content).not.toContain("no CI");
+  });
+
   it("stops after three failed reads in a row and says why", async () => {
     const { calls, move, tools } = checkTools(answer([row("build", null)]));
     const host = session();
