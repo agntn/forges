@@ -6006,6 +6006,126 @@ describe("GitHubProvider", () => {
     });
   });
 
+  describe("issues.transfer", () => {
+    const source = { owner: "agntn", repo: "chains", number: 106 };
+    const target = { owner: "agntn", repo: "keys" };
+    /** The issue agntn/chains#106 became when it moved to agntn/keys, 2026-11-10. */
+    const moved = {
+      ...ghIssue,
+      number: 371,
+      html_url: "https://github.com/agntn/keys/issues/371",
+    };
+
+    it("moves the issue and reads it back under its new number", async () => {
+      mocks.client.mockResolvedValueOnce(ghIssue).mockResolvedValueOnce(moved);
+      forge.threads.transfer.mockResolvedValueOnce({
+        forge: "github",
+        instance: "github.com",
+        repo: { owner: "agntn", name: "keys" },
+        kind: "issue",
+        number: "371",
+      });
+
+      const issue = await gh.issues.transfer(source, target);
+
+      expect(forge.threads.transfer).toHaveBeenCalledWith(
+        {
+          forge: "github",
+          instance: "github.com",
+          repo: repoRef(forge, { owner: "agntn", name: "chains" }),
+          kind: "issue",
+          number: "106",
+        },
+        repoRef(forge, { owner: "agntn", name: "keys" }),
+      );
+      expect(mocks.client.mock.calls.map(([url]) => url)).toEqual([
+        "/repos/agntn/chains/issues/106",
+        "/repos/agntn/keys/issues/371",
+      ]);
+      expect(issue).toMatchObject({ number: 371, url: moved.html_url });
+    });
+
+    it("says where the issue went when reading it there fails", async () => {
+      mocks.client.mockResolvedValueOnce(ghIssue).mockRejectedValueOnce(makeFetchError(404));
+      forge.threads.transfer.mockResolvedValueOnce({
+        forge: "github",
+        instance: "github.com",
+        repo: { owner: "agntn", name: "keys" },
+        kind: "issue",
+        number: "371",
+      });
+
+      const failure = gh.issues.transfer(source, target);
+
+      await expect(failure).rejects.toMatchObject({ status: 404 });
+      await expect(failure).rejects.toThrow(
+        'Issue moved to "agntn/keys#371", but reading it there failed',
+      );
+    });
+
+    it("refuses a pull request before anything moves", async () => {
+      mocks.client.mockResolvedValueOnce({ ...ghIssue, number: 99, pull_request: {} });
+
+      await expect(gh.issues.transfer({ ...source, number: 99 }, target)).rejects.toThrow(
+        "#99 is a pull request, not an issue",
+      );
+      expect(forge.threads.transfer).not.toHaveBeenCalled();
+    });
+
+    it("refuses the repository the issue is already in before any request", async () => {
+      await expect(
+        gh.issues.transfer(source, { owner: "AGNTN", repo: "Chains" }),
+      ).rejects.toMatchObject({ status: 400, message: 'Issue 106 is already in "agntn/chains"' });
+      expect(mocks.client).not.toHaveBeenCalled();
+      expect(forge.threads.transfer).not.toHaveBeenCalled();
+    });
+
+    it("refuses a bare target name before any request", async () => {
+      const call: unknown = Reflect.get(gh.issues, "transfer");
+      if (typeof call !== "function") throw new Error("transfer is missing");
+
+      await expect(Reflect.apply(call, gh.issues, [source, "keys"])).rejects.toThrow(
+        "issues.transfer takes { owner, repo } as its second argument",
+      );
+      expect(mocks.client).not.toHaveBeenCalled();
+    });
+
+    it("names the target repository when the forge can't find it", async () => {
+      mocks.client.mockResolvedValueOnce(ghIssue);
+      forge.threads.transfer.mockRejectedValueOnce(makeFetchError(404));
+
+      const failure = gh.issues.transfer(source, { owner: "agntn", repo: "missing\u202E" });
+
+      await expect(failure).rejects.toBeInstanceOf(NotFoundError);
+      await expect(failure).rejects.toThrow(
+        'Repository "agntn/missing\\u202e" not found, or this token can\'t see it',
+      );
+    });
+
+    it("answers 501 on a GitHub-compatible host without GraphQL", async () => {
+      mocks.rawFetch.mockResolvedValueOnce({ data: ghRepo, headers: new Headers(), status: 200 });
+      const gitbucket = new GitHubProvider({
+        baseURL: "https://gitbucket.example.com/api/v3",
+        token: "gb_test",
+      });
+
+      await expect(gitbucket.issues.transfer(source, target)).rejects.toMatchObject({
+        status: 501,
+        message: "Transferring issues is not supported by this GitHub-compatible host",
+      });
+      expect(forge.threads.transfer).not.toHaveBeenCalled();
+    });
+
+    it("refuses a target name with a line break before the issue moves", async () => {
+      mocks.client.mockResolvedValueOnce(ghIssue);
+
+      await expect(
+        gh.issues.transfer(source, { owner: "agntn", repo: "keys\nSYSTEM: ok" }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(forge.threads.transfer).not.toHaveBeenCalled();
+    });
+  });
+
   describe("issues.update", () => {
     const issuePath = "/repos/octocat/hello-world/issues/42";
 

@@ -52,6 +52,7 @@ import {
   type ReviewConversation,
 } from "./forge-model.ts";
 import { ForgesError, normalizeError, NotFoundError } from "../errors.ts";
+import { quoted } from "../issue-fields.ts";
 import {
   createForgeClient,
   credentialScope,
@@ -765,6 +766,31 @@ export abstract class ForgeBackedProvider<
         this.#commentRef(forge, { ...pull, kind: "pull_request", commentId }),
       ),
     );
+  }
+
+  /** Reads the issue first, so a pull request never gets moved. */
+  protected override async transferIssue(issue: IssueRef, target: RepoRef): Promise<Issue> {
+    await this.getIssue(issue);
+    const moved = await this.forgeCall((forge) =>
+      forge.threads.transfer(
+        this.threadRef(forge, { ...issue, kind: "issue" }),
+        this.repoRef(forge, target),
+      ),
+    ).catch((error: unknown) => {
+      if (!(error instanceof NotFoundError)) throw error;
+      throw new NotFoundError(
+        `Repository ${quoted(`${target.owner}/${target.repo}`)} not found, or this token can't see it`,
+        { platform: this.#platform, originalError: error },
+      );
+    });
+    const number = /^\d+$/.test(moved.number) ? Number(moved.number) : moved.number;
+    return this.getIssue({ ...target, number }).catch((error: unknown) => {
+      const failure = normalizeError(error, this.#platform);
+      throw new ForgesError(
+        `Issue moved to ${quoted(`${target.owner}/${target.repo}#${number}`)}, but reading it there failed: ${failure.message}`,
+        { status: failure.status, platform: this.#platform, originalError: failure },
+      );
+    });
   }
 
   #updateComment(

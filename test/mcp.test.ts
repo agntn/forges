@@ -145,6 +145,7 @@ const toolNames = [
   "forges_issues_fields",
   "forges_issues_create",
   "forges_issues_update",
+  "forges_issues_transfer",
   "forges_issues_sub_issues",
   "forges_issues_sub_issues_add",
   "forges_issues_sub_issues_remove",
@@ -184,6 +185,8 @@ const toolNames = [
 const writingTools = new Set([
   "forges_issues_create",
   "forges_issues_update",
+  "forges_issues_transfer",
+  "forges_issues_transfer",
   "forges_issues_sub_issues_add",
   "forges_issues_sub_issues_remove",
   "forges_issues_comments_create",
@@ -326,6 +329,7 @@ describe("forges MCP server", () => {
         destructiveHint: [
           "forges_releases_update",
           "forges_issues_update",
+          "forges_issues_transfer",
           "forges_pull_requests_update",
           "forges_pull_requests_merge",
           "forges_pull_requests_reviews_dismiss",

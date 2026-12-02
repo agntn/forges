@@ -24,6 +24,7 @@ import {
   updatePullRequest,
   mergePullRequest,
   dismissPullRequestReview,
+  transferIssue,
 } from "../src/tool-operations.ts";
 
 const mocks = vi.hoisted(() => {
@@ -191,6 +192,11 @@ const mocks = vi.hoisted(() => {
             }
             return { number, state: "closed", assignees: [], updatedBy: login };
           }),
+          transfer: vi.fn(async (_issue: unknown, target: { owner: string; repo: string }) => ({
+            number: 371,
+            url: `https://github.com/${target.owner}/${target.repo}/issues/371`,
+            transferredBy: login,
+          })),
           /** Issue 1 has a second page, issue 2 ends here. */
           listEvents: vi.fn(async ({ number }: { number: number }) => ({
             items: [],
@@ -450,6 +456,33 @@ describe("configured provider", () => {
       state: "dismissed",
       dismissedBy: "oritwoen",
     });
+  });
+
+  it.each([
+    ["a bare name under the source owner", "keys", "agntn/keys"],
+    ["an owner/name target as given", "oritwoen/keys", "oritwoen/keys"],
+  ])("transfers an issue to %s", async (_label, targetRepo, slug) => {
+    const moved = await transferIssue({
+      repo: "agntn/chains",
+      number: 106,
+      targetRepo,
+      account: "oritwoen",
+    });
+
+    expect(moved.details.result).toMatchObject({
+      number: 371,
+      url: `https://github.com/${slug}/issues/371`,
+      transferredBy: "oritwoen",
+    });
+  });
+
+  it("refuses a malformed target before resolving credentials", async () => {
+    await expect(
+      transferIssue({ repo: "agntn/chains", number: 106, targetRepo: "a/b/c" }),
+    ).rejects.toThrow('Invalid repository "a/b/c"');
+
+    expect(mocks.resolveToken).not.toHaveBeenCalled();
+    expect(mocks.createProvider).not.toHaveBeenCalled();
   });
 
   it("refuses a dismissal without a message before resolving credentials", async () => {

@@ -578,6 +578,19 @@ function defineTools(): ToolDefinition[] {
       execute: (args, { signal }) => call(signal, (operations) => operations.updateIssue(args)),
     }),
     defineTool({
+      name: "forges_issues_transfer",
+      title: forgeToolTitle("forges_issues_transfer", "Transfer Issue"),
+      description:
+        "Move one issue to another repository and return it there, with its new number and URL. GitHub keeps the author, body, comments and assignees, and labels or milestones the target also has, and the old URL redirects; it moves issues only between repositories of the same owner. GitLab moves an issue to any project you can write to, closing the original with a note that points to the copy. Pull requests do not move. This writes as the account the local credentials belong to, so confirm the target with the user first. Gitea, Forgejo and the other forges answer that transfers are not supported.",
+      snippet: "Move a GitHub or GitLab issue to the repository where it belongs.",
+      guidelines: [
+        "Use forges_issues_transfer only when the user asks to move an issue; afterwards refer to it by the number it returns, not the old one.",
+      ],
+      ...effect("forges_issues_transfer"),
+      input: schemas.transferIssueParameters,
+      execute: (args, { signal }) => call(signal, (operations) => operations.transferIssue(args)),
+    }),
+    defineTool({
       name: "forges_issues_sub_issues",
       title: forgeToolTitle("forges_issues_sub_issues", "List Sub-issues"),
       description:

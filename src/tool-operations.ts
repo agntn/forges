@@ -792,6 +792,11 @@ export interface GetRepositoryItemParams extends RepositoryParams {
 
 export type CreateIssueParams = RepositoryParams & AccountParams & CreateIssueInput;
 
+export interface TransferIssueParams extends GetRepositoryItemParams, AccountParams {
+  /** Where the issue goes: a bare name under the same owner, or `owner/name`. */
+  targetRepo: string;
+}
+
 type IssueMetadataParams = Pick<UpdateIssueInput, "type" | "clearType" | "fields" | "clearFields">;
 
 export type IssueFieldsParams = RepositoryParams;
@@ -1858,6 +1863,24 @@ export async function addSubIssue(args: AddSubIssueParams): Promise<ForgesToolRe
       replaceParent: params.replaceParent,
     });
     return result(parent, { platform: params.platform });
+  });
+}
+
+/** A bare target name stays under the source owner. */
+export async function transferIssue(args: TransferIssueParams): Promise<ForgesToolResult<Issue>> {
+  const params = repositoryTarget(args);
+  const target = repositoryTarget({
+    platform: params.platform,
+    owner: args.targetRepo.includes("/") ? undefined : params.owner,
+    repo: args.targetRepo,
+  });
+  return withCredentialOperation(params.platform, async () => {
+    const provider = await authenticatedProvider(params.platform, params.account);
+    const moved = await provider.issues.transfer(issueOf(params), {
+      owner: target.owner,
+      repo: target.repo,
+    });
+    return result(moved, { platform: params.platform });
   });
 }
 

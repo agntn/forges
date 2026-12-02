@@ -175,6 +175,16 @@ function dismissApprovalMessage(
   ].join("\n");
 }
 
+/** Names both ends: the issue leaves under one number and lands under another. */
+function transferApprovalMessage(params: Resolved<ForgesTools.TransferIssueParams>): string {
+  return [
+    `Repository  ${approvalField(params.owner)}/${approvalField(params.repo)} on ${platformLabels[params.platform]}`,
+    ...accountLine(params.account),
+    `Number      #${params.number}`,
+    `Move to     ${approvalField(params.targetRepo.includes("/") ? params.targetRepo : `${params.owner}/${params.targetRepo}`)}`,
+  ].join("\n");
+}
+
 type CommentTarget = Resolved<ForgesTools.DeleteCommentParams> &
   Partial<Pick<ForgesTools.UpdateThreadCommentParams, "threadId" | "body">>;
 
@@ -232,6 +242,10 @@ const confirm: Record<string, PiConfirm> = {
   forges_issues_update: async (input) => ({
     title: "Update issue?",
     message: updateApprovalMessage(await resolved<ForgesTools.UpdateIssueParams>(input)),
+  }),
+  forges_issues_transfer: async (input) => ({
+    title: "Transfer issue?",
+    message: transferApprovalMessage(await resolved<ForgesTools.TransferIssueParams>(input)),
   }),
   forges_pull_requests_create: async (input) => ({
     title: "Create pull request?",

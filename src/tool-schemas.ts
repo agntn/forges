@@ -757,6 +757,18 @@ export function forgesToolSchemas() {
     cursor,
     perPage,
   });
+  const transferIssueParameters = closed({
+    platform,
+    owner,
+    repo,
+    number: Type.Integer({ description: "Number of the issue to move", minimum: 1 }),
+    targetRepo: Type.String({
+      description:
+        "Repository the issue moves to: a bare name under the same owner, or owner/name. GitHub moves only within one owner",
+      minLength: 1,
+    }),
+    account,
+  });
   const removeSubIssueParameters = closed({
     platform,
     owner,
@@ -1160,6 +1172,7 @@ export function forgesToolSchemas() {
     listSubIssuesParameters,
     addSubIssueParameters,
     removeSubIssueParameters,
+    transferIssueParameters,
     createCommentParameters,
     updateCommentParameters,
     deleteCommentParameters,

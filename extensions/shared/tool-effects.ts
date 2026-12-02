@@ -46,6 +46,7 @@ export const toolEffects = {
   forges_issues_fields: "hostedRead",
   forges_issues_create: "remoteCreate",
   forges_issues_update: "remoteUpdate",
+  forges_issues_transfer: "remoteUpdate",
   forges_issues_sub_issues: "hostedRead",
   forges_issues_sub_issues_add: "remoteState",
   forges_issues_sub_issues_remove: "remoteState",

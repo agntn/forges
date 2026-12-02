@@ -50,6 +50,7 @@ export function createFakeForge(forge: string, instance: string) {
       events: vi.fn(),
       updateComment: vi.fn(),
       deleteComment: vi.fn(),
+      transfer: vi.fn(),
     },
   };
 }

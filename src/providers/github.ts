@@ -3046,6 +3046,17 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     }
   }
 
+  /** GitBucket and the like serve no GraphQL, where GitHub moves issues. */
+  protected override async transferIssue(issue: IssueRef, target: RepoRef): Promise<Issue> {
+    if (!(await this.isGitHubHost(issue.owner, issue.repo))) {
+      throw new ForgesError("Transferring issues is not supported by this GitHub-compatible host", {
+        status: 501,
+        platform: "github",
+      });
+    }
+    return super.transferIssue(issue, target);
+  }
+
   /** GitHub links children by REST id, and a pull request is no parent, so both get read first. */
   private async subIssueId(issue: IssueRef, input: SubIssueInput): Promise<number> {
     const [child] = await Promise.all([

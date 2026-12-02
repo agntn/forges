@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => {
     updateComment: vi.fn(),
     deleteComment: vi.fn(),
     update: vi.fn(),
+    transfer: vi.fn(),
   };
   const pullRequests = {
     list: vi.fn(),
@@ -147,6 +148,7 @@ const toolNames = [
   "forges_issues_fields",
   "forges_issues_create",
   "forges_issues_update",
+  "forges_issues_transfer",
   "forges_issues_sub_issues",
   "forges_issues_sub_issues_add",
   "forges_issues_sub_issues_remove",
@@ -1455,6 +1457,47 @@ describe("Forges Pi extension", () => {
     expect(result.details.result).toMatchObject({ state: "dismissed" });
   });
 
+  it("names both repositories before Pi moves an issue", async () => {
+    const confirm = vi.fn().mockResolvedValue(true);
+    mocks.issues.transfer.mockResolvedValue({ number: 371 });
+    const tool = requirePiTool(await registerPiTools(), "forges_issues_transfer");
+
+    const result = await tool.execute(
+      "test",
+      { repo: "agntn/chains", number: 106, targetRepo: "keys\u001B[2J" },
+      undefined,
+      undefined,
+      approvalPiContext(confirm),
+    );
+
+    expect(confirm).toHaveBeenCalledWith(
+      "Transfer issue?",
+      ["Repository  agntn/chains on GitHub", "Number      #106", "Move to     agntn/keys "].join(
+        "\n",
+      ),
+      { signal: undefined },
+    );
+    expect(mocks.issues.transfer).toHaveBeenCalledWith(
+      { owner: "agntn", repo: "chains", number: 106 },
+      { owner: "agntn", repo: "keys\u001B[2J" },
+    );
+    expect(result.details.result).toMatchObject({ number: 371 });
+  });
+
+  it("moves nothing when the transfer is declined", async () => {
+    const tool = requirePiTool(await registerPiTools(), "forges_issues_transfer");
+    await expect(
+      tool.execute(
+        "test",
+        { repo: "agntn/chains", number: 106, targetRepo: "agntn/keys" },
+        undefined,
+        undefined,
+        approvalPiContext(vi.fn().mockResolvedValue(false)),
+      ),
+    ).rejects.toThrow("forges_issues_transfer was cancelled by the user");
+    expect(mocks.issues.transfer).not.toHaveBeenCalled();
+  });
+
   it("fails closed when a dismissal is declined", async () => {
     const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_reviews_dismiss");
     await expect(
@@ -2051,6 +2094,7 @@ describe("Forges OMP extension", () => {
     const mutationTools: Record<string, true> = {
       forges_issues_create: true,
       forges_issues_update: true,
+      forges_issues_transfer: true,
       forges_issues_sub_issues_add: true,
       forges_issues_sub_issues_remove: true,
       forges_issues_comments_create: true,
