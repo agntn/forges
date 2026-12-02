@@ -12,15 +12,13 @@ const FIELDS = ["createdAt", "updatedAt", "pushedAt"] as const;
  * Each time as UTC ISO 8601, so rows from any platform compare as plain strings.
  *
  * @param raw - Timestamps as the platform sent them.
- * @returns {RepositoryTimes} The present ones; an unparsable value stays as sent.
+ * @returns {RepositoryTimes} The parsable ones; anything else is left out.
  */
 export function repositoryTimes(raw: RawRepositoryTimes): RepositoryTimes {
   const times: RepositoryTimes = {};
   for (const field of FIELDS) {
-    const value = raw[field];
-    if (!value) continue;
-    const time = Date.parse(value);
-    times[field] = Number.isNaN(time) ? value : new Date(time).toISOString();
+    const time = Date.parse(raw[field] ?? "");
+    if (!Number.isNaN(time)) times[field] = new Date(time).toISOString();
   }
   return times;
 }
