@@ -1104,6 +1104,65 @@ describe("GitHubProvider", () => {
     });
   });
 
+  describe("repos.listLabels", () => {
+    it("lists labels with color and description from the forges model", async () => {
+      forge.repos.labels.mockReturnValueOnce(
+        listing({
+          items: [
+            { name: "bug", colour: "d73a4a", description: "Something isn't working", raw: {} },
+            { name: "dependencies", colour: "ededed", raw: {} },
+          ],
+          total: 12,
+          cursor: {
+            nextUrl: "https://api.github.com/repositories/1173537090/labels?per_page=2&page=2",
+          },
+        }),
+      );
+
+      const result = await gh.repos.listLabels({ owner: "agntn", repo: "forges" }, { perPage: 2 });
+
+      expect(forge.repos.labels).toHaveBeenCalledWith(
+        repoRef(forge, { owner: "agntn", name: "forges" }),
+        { perPage: 2 },
+      );
+      expect(result).toEqual({
+        items: [
+          { name: "bug", color: "d73a4a", description: "Something isn't working" },
+          { name: "dependencies", color: "ededed", description: "" },
+        ],
+        totalCount: 12,
+        nextCursor: expect.any(String),
+      });
+    });
+
+    it("follows the cursor to the next page", async () => {
+      const next = "https://api.github.com/repositories/1173537090/labels?per_page=1&page=2";
+      forge.repos.labels
+        .mockReturnValueOnce(
+          listing({ items: [{ name: "bug", raw: {} }], cursor: { nextUrl: next } }),
+        )
+        .mockReturnValueOnce(listing({ items: [{ name: "chore", raw: {} }] }));
+      const repo = { owner: "agntn", repo: "forges" };
+
+      const first = await gh.repos.listLabels(repo, { perPage: 1 });
+      const second = await gh.repos.listLabels(repo, { perPage: 1, cursor: first.nextCursor });
+
+      expect(forge.repos.labels).toHaveBeenLastCalledWith(
+        repoRef(forge, { owner: "agntn", name: "forges" }),
+        { perPage: 1, cursor: { nextUrl: next } },
+      );
+      expect(second).toEqual({ items: [{ name: "chore", color: null, description: "" }] });
+    });
+
+    it("maps a missing repository to NotFoundError", async () => {
+      forge.repos.labels.mockReturnValueOnce(failing(makeFetchError(404)));
+
+      await expect(gh.repos.listLabels({ owner: "agntn", repo: "missing" })).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
+  });
+
   describe("repos.listTree", () => {
     const sha = "350d2e90f1f8f9483c2cfc3069b630ff07214e1d";
     const extensions = {

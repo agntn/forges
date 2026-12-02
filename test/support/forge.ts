@@ -36,7 +36,7 @@ export function createFakeForge(forge: string, instance: string) {
     instance,
     refreshCapabilities: vi.fn(async () => ({})),
     request: vi.fn(),
-    repos: { get: vi.fn(), byOwner: vi.fn() },
+    repos: { get: vi.fn(), byOwner: vi.fn(), labels: vi.fn() },
     users: { get: vi.fn(), me: vi.fn() },
     releases: { list: vi.fn(), getByTag: vi.fn(), create: vi.fn(), update: vi.fn() },
     contents: { tags: vi.fn() },

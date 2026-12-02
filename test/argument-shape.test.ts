@@ -24,6 +24,7 @@ const positional: [string, unknown[], string][] = [
   ["repos.get", ["o", "r"], REPO],
   ["repos.readContents", ["o", "r", "README.md"], REPO],
   ["repos.listTags", ["o", "r"], REPO],
+  ["repos.listLabels", ["o", "r"], REPO],
   ["contributionTemplates.list", ["o", "r", "issue"], REPO],
   ["contributionTemplates.get", ["o", "r", "issue", "key"], REPO],
   ["ciRuns.list", ["o", "r"], REPO],

@@ -917,6 +917,67 @@ describe("GitLabProvider", () => {
 
   // --- CI runs ---
 
+  describe("repos.listLabels", () => {
+    it("maps the forges model, not GitLab's raw label with its `#`", async () => {
+      forge.repos.labels.mockReturnValueOnce(
+        listing({
+          items: [
+            {
+              name: "bug",
+              colour: "dc143c",
+              description: "Something is broken",
+              raw: { name: "bug", color: "#dc143c", description: "Something is broken" },
+            },
+            { name: "triage", raw: { name: "triage", color: "#unset" } },
+          ],
+          cursor: { nextUrl: "https://gitlab.com/api/v4/projects/278964/labels?page=2" },
+        }),
+      );
+
+      const result = await gl.repos.listLabels(
+        { owner: "gitlab-org", repo: "cli" },
+        { perPage: 2 },
+      );
+
+      expect(forge.repos.labels).toHaveBeenCalledWith(
+        repoRef(forge, { owner: "gitlab-org", name: "cli" }),
+        { perPage: 2 },
+      );
+      expect(result).toEqual({
+        items: [
+          { name: "bug", color: "dc143c", description: "Something is broken" },
+          { name: "triage", color: null, description: "" },
+        ],
+        nextCursor: expect.any(String),
+      });
+    });
+
+    it("asks for a token when GitLab refuses labels to an anonymous reader", async () => {
+      forge.repos.labels.mockReturnValueOnce(
+        failing(
+          Object.assign(new Error("gitlab does not support repos.labels"), {
+            name: "UnsupportedOperationError",
+          }),
+        ),
+      );
+      forge.repos.labels.mockReturnValueOnce(
+        failing(
+          Object.assign(new Error("gitlab does not support repos.labels"), {
+            name: "UnsupportedOperationError",
+          }),
+        ),
+      );
+
+      await expect(
+        new GitLabProvider({ token: "" }).repos.listLabels({ owner: "gitlab-org", repo: "cli" }),
+      ).rejects.toMatchObject({
+        status: 501,
+        message:
+          "gitlab does not support repos.labels without a token; pass one if this forge serves it to signed-in accounts only",
+      });
+    });
+  });
+
   describe("repos.listTags", () => {
     const glTag = {
       name: "v1.121.0",

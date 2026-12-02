@@ -115,6 +115,7 @@ const toolNames = [
   "forges_repos_contents",
   "forges_repos_tags",
   "forges_repos_tree",
+  "forges_repos_labels",
   "forges_contribution_templates_list",
   "forges_contribution_templates_get",
   "forges_code_search",
