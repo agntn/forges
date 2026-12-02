@@ -78,7 +78,7 @@ export function forgeToolSymbol(name: string): string {
   if (name.startsWith("forges_issues_")) return "◈";
   if (name.startsWith("forges_users_")) return "♙";
   if (name.startsWith("forges_code_")) return "⌕";
-  if (name.startsWith("forges_ci_")) return "⚙";
+  if (name.startsWith("forges_ci_") || name.startsWith("forges_checks_")) return "⚙";
   if (name.startsWith("forges_auth_")) return "⌁";
   return "◆";
 }

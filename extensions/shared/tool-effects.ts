@@ -86,10 +86,18 @@ export const toolEffects = {
 /** Names shared by the agent adapters. */
 export type ForgesToolName = keyof typeof toolEffects;
 
+/** Pi and OMP only: a background watch needs a session that outlives the call. */
+export const extensionToolEffects = {
+  forges_checks_watch: "hostedRead",
+} as const satisfies Record<string, ToolEffect>;
+
 /** Unknown tools must not silently acquire read privileges or read labels. */
 export function getToolEffect(name: string): ToolEffect {
-  if (!isToolName(name)) throw new Error(`Missing tool effect: ${name}`);
-  return toolEffects[name];
+  if (isToolName(name)) return toolEffects[name];
+  if (Object.hasOwn(extensionToolEffects, name)) {
+    return extensionToolEffects[name as keyof typeof extensionToolEffects];
+  }
+  throw new Error(`Missing tool effect: ${name}`);
 }
 
 function isToolName(name: string): name is ForgesToolName {

@@ -20,6 +20,7 @@ import {
   renderToolResult,
   type StatusTheme,
 } from "../shared/tui.ts";
+import { CheckWatches } from "../shared/check-watch.ts";
 import { lazy } from "../shared/lazy.ts";
 import {
   platformLabels,
@@ -317,7 +318,8 @@ async function addRepositorySection(
 /** Registers the forges tools, with their status lines and the approval dialogs. */
 export default async function forgesExtension(pi: ExtensionAPI): Promise<void> {
   const { forgesTools } = (await import(fromCheckout("tools"))) as typeof ForgesToolList;
-  const tools = forgesTools();
+  const watches = new CheckWatches(forgesTools(), pi);
+  const tools = [...forgesTools(), watches.tool];
   registerPiTools(pi, tools, {
     renderers: Object.fromEntries(
       tools.map((tool) => [tool.name, statusRenderers(tool.name, tool.title)]),
@@ -325,4 +327,10 @@ export default async function forgesExtension(pi: ExtensionAPI): Promise<void> {
     confirm,
   });
   pi.on("before_agent_start", addRepositorySection);
+  pi.on("session_start", (_event, ctx) => {
+    watches.restore(ctx.sessionManager.getBranch(), ctx);
+  });
+  pi.on("session_shutdown", () => {
+    watches.stop();
+  });
 }
