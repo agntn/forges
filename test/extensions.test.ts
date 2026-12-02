@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => {
     listChecks: vi.fn(),
     listReviews: vi.fn(),
     getReview: vi.fn(),
+    dismissReview: vi.fn(),
     search: vi.fn(),
     get: vi.fn(),
     create: vi.fn(),
@@ -157,6 +158,7 @@ const toolNames = [
   "forges_pull_requests_checks",
   "forges_pull_requests_reviews",
   "forges_pull_requests_reviews_get",
+  "forges_pull_requests_reviews_dismiss",
   "forges_pull_requests_comments",
   "forges_pull_requests_comments_get",
   "forges_pull_requests_reactions",
@@ -1421,6 +1423,52 @@ describe("Forges Pi extension", () => {
     expect(mocks.pullRequests.merge).not.toHaveBeenCalled();
   });
 
+  it("shows the review and message it dismisses and dismisses after Pi approval", async () => {
+    const confirm = vi.fn().mockResolvedValue(true);
+    mocks.pullRequests.dismissReview.mockResolvedValue({ id: "77", state: "dismissed" });
+    const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_reviews_dismiss");
+
+    const result = await tool.execute(
+      "test",
+      { repo: "agntn/forges", number: 5, reviewId: "77", message: "Fixed in abc123.\u001B[2J" },
+      undefined,
+      undefined,
+      approvalPiContext(confirm),
+    );
+
+    expect(confirm).toHaveBeenCalledWith(
+      "Dismiss review?",
+      [
+        "Repository  agntn/forges on GitHub",
+        "Number      #5",
+        "Review      77",
+        "",
+        "Message",
+        "Fixed in abc123. ",
+      ].join("\n"),
+      { signal: undefined },
+    );
+    expect(mocks.pullRequests.dismissReview).toHaveBeenCalledWith(
+      { owner: "agntn", repo: "forges", number: 5 },
+      { reviewId: "77", message: "Fixed in abc123.\u001B[2J" },
+    );
+    expect(result.details.result).toMatchObject({ state: "dismissed" });
+  });
+
+  it("fails closed when a dismissal is declined", async () => {
+    const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_reviews_dismiss");
+    await expect(
+      tool.execute(
+        "test",
+        { repo: "agntn/forges", number: 5, reviewId: "77", message: "Fixed." },
+        undefined,
+        undefined,
+        approvalPiContext(vi.fn().mockResolvedValue(false)),
+      ),
+    ).rejects.toThrow("forges_pull_requests_reviews_dismiss was cancelled by the user");
+    expect(mocks.pullRequests.dismissReview).not.toHaveBeenCalled();
+  });
+
   it("posts issue and pull-request comments to the discussion the tool names", async () => {
     mocks.issues.createComment.mockResolvedValue({ id: "31", body: "Fixed in #43." });
     mocks.pullRequests.createComment.mockResolvedValue({ id: "32", body: "Rebased." });
@@ -2014,6 +2062,7 @@ describe("Forges OMP extension", () => {
       forges_pull_requests_comments_delete: true,
       forges_pull_requests_update: true,
       forges_pull_requests_merge: true,
+      forges_pull_requests_reviews_dismiss: true,
       forges_releases_create: true,
       forges_releases_update: true,
       forges_auth_reload: true,

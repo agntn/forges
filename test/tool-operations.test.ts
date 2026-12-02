@@ -23,6 +23,7 @@ import {
   updateIssue,
   updatePullRequest,
   mergePullRequest,
+  dismissPullRequestReview,
 } from "../src/tool-operations.ts";
 
 const mocks = vi.hoisted(() => {
@@ -208,6 +209,11 @@ const mocks = vi.hoisted(() => {
             number,
             merged: true,
             mergedBy: { login },
+          })),
+          dismissReview: vi.fn(async (_pull: unknown, { reviewId }: { reviewId: string }) => ({
+            id: reviewId,
+            state: "dismissed",
+            dismissedBy: login,
           })),
         },
         users: {
@@ -428,6 +434,31 @@ describe("configured provider", () => {
       merged: true,
       mergedBy: { login: "oritwoen" },
     });
+  });
+
+  it("dismisses a review as the named account", async () => {
+    const dismissed = await dismissPullRequestReview({
+      repo: "agntn/forges",
+      number: 5,
+      reviewId: "77",
+      message: "Fixed in abc123.",
+      account: "oritwoen",
+    });
+
+    expect(dismissed.details.result).toMatchObject({
+      id: "77",
+      state: "dismissed",
+      dismissedBy: "oritwoen",
+    });
+  });
+
+  it("refuses a dismissal without a message before resolving credentials", async () => {
+    await expect(
+      dismissPullRequestReview({ repo: "agntn/forges", number: 5, reviewId: "77", message: " " }),
+    ).rejects.toThrow("A dismissal needs a message");
+
+    expect(mocks.resolveToken).not.toHaveBeenCalled();
+    expect(mocks.createProvider).not.toHaveBeenCalled();
   });
 
   it("rejects a merge method the platforms do not share before resolving credentials", async () => {

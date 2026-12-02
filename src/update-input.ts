@@ -1,7 +1,11 @@
 import { assertAssignees } from "./assignees.ts";
 import { ForgesError } from "./errors.ts";
 import { assertIssueMetadata, assertNoIssueMetadata, hasIssueMetadata } from "./issue-fields.ts";
-import type { MergePullRequestInput, UpdateIssueInput } from "./types.ts";
+import type {
+  DismissPullRequestReviewInput,
+  MergePullRequestInput,
+  UpdateIssueInput,
+} from "./types.ts";
 
 const MAX_LABELS = 100;
 
@@ -111,6 +115,19 @@ export function assertMergeInput(input: MergePullRequestInput, platform?: string
   }
   if (input.title !== undefined && input.title.trim() === "") {
     throw new ForgesError("Merge commit title must not be empty", { status: 400, platform });
+  }
+}
+
+/** Both forges show the message beside the review, so a blank one is refused. */
+export function assertDismissInput(input: DismissPullRequestReviewInput, platform?: string): void {
+  if (input.reviewId.trim() === "") {
+    throw new ForgesError("Review id must not be empty", { status: 400, platform });
+  }
+  if (input.message.trim() === "") {
+    throw new ForgesError("A dismissal needs a message saying why the review no longer applies", {
+      status: 400,
+      platform,
+    });
   }
 }
 
