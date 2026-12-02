@@ -721,6 +721,20 @@ function defineTools(): ToolDefinition[] {
         call(signal, (operations) => operations.getPullRequestReview(args)),
     }),
     defineTool({
+      name: "forges_pull_requests_reviews_dismiss",
+      title: forgeToolTitle("forges_pull_requests_reviews_dismiss", "Dismiss Pull Request Review"),
+      description:
+        "Dismiss one pull request review on GitHub or Gitea, so its approval or requested changes stop counting toward the merge. A later commented review does not clear an earlier changes_requested one; this does. The message says why, and the forge shows it beside the review. Use a review id from forges_pull_requests_reviews. Returns the review with state dismissed. A protected branch may allow only some people to dismiss; GitLab has no review objects to dismiss and answers with an unsupported error.",
+      snippet: "Dismiss a stale review that still blocks a pull request on GitHub or Gitea.",
+      guidelines: [
+        "Use forges_pull_requests_reviews_dismiss only when the user asks, after the findings it raised are fixed, with a message that says so.",
+      ],
+      ...effect("forges_pull_requests_reviews_dismiss"),
+      input: schemas.dismissPullRequestReviewParameters,
+      execute: (args, { signal }) =>
+        call(signal, (operations) => operations.dismissPullRequestReview(args)),
+    }),
+    defineTool({
       name: "forges_pull_requests_comments",
       title: forgeToolTitle("forges_pull_requests_comments", "List Pull Request Comments"),
       description:

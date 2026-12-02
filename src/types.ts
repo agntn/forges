@@ -398,6 +398,14 @@ export interface PullRequestReview {
   url: string;
 }
 
+/** Input for dismissing a pull request review. */
+export interface DismissPullRequestReviewInput {
+  /** Review id from `listReviews`, not an inline comment id. */
+  reviewId: string;
+  /** Why it no longer applies, shown beside the review. */
+  message: string;
+}
+
 /** One commit author or committer identity from git metadata. */
 export interface CommitIdentity {
   name: string;
@@ -1148,6 +1156,11 @@ export interface PullRequestResource {
     options?: ListPullRequestReviewsOptions,
   ): Promise<PageResult<PullRequestReview>>;
   getReview(pullRequest: IssueRef, review: { reviewId: string }): Promise<PullRequestReview>;
+  /** Dismisses one review so its verdict stops counting. */
+  dismissReview(
+    pullRequest: IssueRef,
+    input: DismissPullRequestReviewInput,
+  ): Promise<PullRequestReview>;
   search(
     repo: RepoRef,
     options: ListOptions & { query: string },

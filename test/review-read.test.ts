@@ -100,6 +100,85 @@ describe.each([
   });
 });
 
+describe.each([
+  ["github", GitHubProvider, "PUT", { message: "Fixed in abc123.", event: "DISMISS" }],
+  ["gitea", GiteaProvider, "POST", { message: "Fixed in abc123." }],
+] as const)("%s review dismissal", (platform, Constructor, method, body) => {
+  const pull = { owner: "owner", repo: "repo", number: 5 };
+
+  it("dismisses the review and hands it back dismissed", async () => {
+    mocks.client.mockResolvedValue({
+      ...rawReview,
+      state: platform === "github" ? "DISMISSED" : "REQUEST_CHANGES",
+      dismissed: true,
+    });
+
+    const review = await new Constructor({ token: "t" }).pullRequests.dismissReview(pull, {
+      reviewId: "123",
+      message: "Fixed in abc123.",
+    });
+
+    expect(review).toMatchObject({ id: "123", state: "dismissed", author: { login: "reviewer" } });
+    expect(mocks.client.mock.calls).toEqual([
+      ["/repos/owner/repo/pulls/5/reviews/123/dismissals", { method, body }],
+    ]);
+  });
+
+  it("encodes the review id as one path segment", async () => {
+    mocks.client.mockResolvedValue({ ...rawReview, state: "DISMISSED", dismissed: true });
+    await new Constructor({ token: "t" }).pullRequests.dismissReview(pull, {
+      reviewId: "123?x=1",
+      message: "Fixed.",
+    });
+    expect(mocks.client.mock.calls[0]?.[0]).toBe(
+      "/repos/owner/repo/pulls/5/reviews/123%3Fx%3D1/dismissals",
+    );
+  });
+
+  it.each([
+    [{ reviewId: " ", message: "Fixed." }, "Review id must not be empty"],
+    [{ reviewId: "123", message: " \n" }, "A dismissal needs a message"],
+  ])("refuses %j before any request", async (input, message) => {
+    await expect(
+      new Constructor({ token: "t" }).pullRequests.dismissReview(pull, input),
+    ).rejects.toMatchObject({ status: 400, platform, message: expect.stringContaining(message) });
+    expect(mocks.client).not.toHaveBeenCalled();
+  });
+
+  it("passes a missing review on as not found", async () => {
+    mocks.client.mockRejectedValue(missingReview());
+    mocks.rawFetch.mockResolvedValue({ headers: new Headers({ "x-github-request-id": "1" }) });
+    await expect(
+      new Constructor({ token: "t" }).pullRequests.dismissReview(pull, {
+        reviewId: "123",
+        message: "Fixed.",
+      }),
+    ).rejects.toMatchObject({ status: 404, platform });
+  });
+});
+
+it("reports GitBucket's missing dismissal route as unsupported", async () => {
+  mocks.client.mockRejectedValue(missingReview());
+  mocks.rawFetch.mockResolvedValue({ headers: new Headers() });
+  const provider = new GitHubProvider({ token: "t", baseURL: "https://gitbucket.example/api/v3" });
+  await expect(
+    provider.pullRequests.dismissReview(
+      { owner: "owner", repo: "repo", number: 5 },
+      { reviewId: "123", message: "Fixed." },
+    ),
+  ).rejects.toMatchObject({ status: 501, platform: "github" });
+});
+
+it("has no GitLab review to dismiss", async () => {
+  await expect(
+    new GitLabProvider({ token: "t" }).pullRequests.dismissReview(
+      { owner: "owner", repo: "repo", number: 5 },
+      { reviewId: "123", message: "Fixed." },
+    ),
+  ).rejects.toMatchObject({ status: 501, platform: "gitlab" });
+  expect(mocks.client).not.toHaveBeenCalled();
+});
+
 it("reports GitBucket's missing reviews route as unsupported", async () => {
   mocks.client.mockRejectedValue(missingReview());
   mocks.rawFetch.mockResolvedValue({ headers: new Headers() });

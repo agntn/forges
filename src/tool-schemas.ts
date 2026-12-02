@@ -621,6 +621,22 @@ export function forgesToolSchemas() {
     number,
     reviewId: Type.String({ description: "Review id returned by the reviews list", minLength: 1 }),
   });
+  const dismissPullRequestReviewParameters = closed({
+    platform,
+    owner,
+    repo,
+    number,
+    reviewId: Type.String({
+      description: "Review id from forges_pull_requests_reviews, not an inline comment id",
+      minLength: 1,
+    }),
+    message: Type.String({
+      description:
+        "Why the review no longer applies; the forge shows it beside the dismissed review",
+      minLength: 1,
+    }),
+    account,
+  });
   const commentParameters = closed({ platform, owner, repo, number, commentId });
   const issueCommentParameters = closed({
     platform,
@@ -1135,6 +1151,7 @@ export function forgesToolSchemas() {
     listPullRequestChecksParameters,
     listPullRequestReviewsParameters,
     pullRequestReviewParameters,
+    dismissPullRequestReviewParameters,
     commentParameters,
     listReactionsParameters,
     listEventsParameters,

@@ -102,6 +102,7 @@ import type {
   UpdateIssueInput,
   UpdatePullRequestInput,
   MergePullRequestInput,
+  DismissPullRequestReviewInput,
   Tag,
 } from "../types.ts";
 import {
@@ -1829,29 +1830,62 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
   ): Promise<PullRequestReview> {
     try {
       const raw = await this.client<GitHubPullRequestReview>(
-        `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/pulls/${encodePathSegment(number, "Number")}/reviews/${encodePathSegment(reviewId, "Review id")}`,
+        this.#reviewPath({ owner, repo, number }, reviewId),
       );
-      const review = this.mapPullRequestReview(raw);
-      if (review === null) {
-        throw new ForgesError("This review state cannot be represented as a pull request review", {
+      return this.#requireReview(raw);
+    } catch (error) {
+      throw await this.#reviewError({ owner, repo }, error);
+    }
+  }
+
+  /** The dismissal answers with the review itself, no second read. */
+  protected override async dismissPullRequestReview(
+    pull: IssueRef,
+    { reviewId, message }: DismissPullRequestReviewInput,
+  ): Promise<PullRequestReview> {
+    try {
+      const raw = await this.client<GitHubPullRequestReview>(
+        `${this.#reviewPath(pull, reviewId)}/dismissals`,
+        { method: "PUT", body: { message, event: "DISMISS" } },
+      );
+      return this.#requireReview(raw);
+    } catch (error) {
+      throw await this.#reviewError(pull, error);
+    }
+  }
+
+  #reviewPath({ owner, repo, number }: IssueRef, reviewId: string): string {
+    return `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/pulls/${encodePathSegment(number, "Number")}/reviews/${encodePathSegment(reviewId, "Review id")}`;
+  }
+
+  #requireReview(raw: GitHubPullRequestReview): PullRequestReview {
+    const review = this.mapPullRequestReview(raw);
+    if (review === null) {
+      throw new ForgesError("This review state cannot be represented as a pull request review", {
+        status: 501,
+        platform: "github",
+      });
+    }
+    return review;
+  }
+
+  /** A 404 off GitHub, from GitBucket say, is a missing route, not a missing review. */
+  async #reviewError(ref: RepoRef, error: unknown): Promise<ForgesError> {
+    if (
+      error instanceof FetchError &&
+      error.status === 404 &&
+      !(await this.isGitHubHost(ref.owner, ref.repo))
+    ) {
+      return new ForgesError(
+        "Pull request reviews are not supported by this GitHub-compatible host",
+        {
           status: 501,
           platform: "github",
-        });
-      }
-      return review;
-    } catch (error) {
-      if (
-        error instanceof FetchError &&
-        error.status === 404 &&
-        !(await this.isGitHubHost(owner, repo))
-      ) {
-        throw new ForgesError(
-          "Pull request reviews are not supported by this GitHub-compatible host",
-          { status: 501, platform: "github", originalError: error },
-        );
-      }
-      throw normalizeError(error, "github");
+          originalError: error,
+        },
+      );
     }
+    return normalizeError(error, "github");
   }
 
   protected override async listPullRequestReviews(

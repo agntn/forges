@@ -111,6 +111,7 @@ import type {
   UpdateIssueInput,
   UpdatePullRequestInput,
   MergePullRequestInput,
+  DismissPullRequestReviewInput,
   Tag,
 } from "../types.ts";
 import { normalizeCiRunState } from "../ci-run.ts";
@@ -1725,19 +1726,43 @@ export class GiteaProvider extends ForgeBackedProvider<GiteaRawTypes> {
   ): Promise<PullRequestReview> {
     try {
       const raw = await this.client<GiteaPullReview>(
-        `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/pulls/${encodePathSegment(number, "Number")}/reviews/${encodePathSegment(reviewId, "Review id")}`,
+        this.#reviewPath({ owner, repo, number }, reviewId),
       );
-      const review = this.mapPullRequestReview(raw);
-      if (review === null) {
-        throw new ForgesError("This review state cannot be represented as a pull request review", {
-          status: 501,
-          platform: PLATFORM,
-        });
-      }
-      return review;
+      return this.#requireReview(raw);
     } catch (error) {
       throw normalizeError(error, PLATFORM);
     }
+  }
+
+  /** Gitea keeps the old verdict on a dismissed review; its `dismissed` flag wins. */
+  protected override async dismissPullRequestReview(
+    pull: IssueRef,
+    { reviewId, message }: DismissPullRequestReviewInput,
+  ): Promise<PullRequestReview> {
+    try {
+      const raw = await this.client<GiteaPullReview>(
+        `${this.#reviewPath(pull, reviewId)}/dismissals`,
+        { method: "POST", body: { message } },
+      );
+      return this.#requireReview(raw);
+    } catch (error) {
+      throw normalizeError(error, PLATFORM);
+    }
+  }
+
+  #reviewPath({ owner, repo, number }: IssueRef, reviewId: string): string {
+    return `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/pulls/${encodePathSegment(number, "Number")}/reviews/${encodePathSegment(reviewId, "Review id")}`;
+  }
+
+  #requireReview(raw: GiteaPullReview): PullRequestReview {
+    const review = this.mapPullRequestReview(raw);
+    if (review === null) {
+      throw new ForgesError("This review state cannot be represented as a pull request review", {
+        status: 501,
+        platform: PLATFORM,
+      });
+    }
+    return review;
   }
 
   /**

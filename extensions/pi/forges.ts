@@ -161,6 +161,20 @@ function mergeApprovalMessage(params: Resolved<ForgesTools.MergePullRequestParam
   ].join("\n");
 }
 
+function dismissApprovalMessage(
+  params: Resolved<ForgesTools.DismissPullRequestReviewParams>,
+): string {
+  return [
+    `Repository  ${approvalField(params.owner)}/${approvalField(params.repo)} on ${platformLabels[params.platform]}`,
+    ...accountLine(params.account),
+    `Number      #${params.number}`,
+    `Review      ${approvalField(params.reviewId)}`,
+    "",
+    "Message",
+    sanitizeApprovalText(params.message) || "(none)",
+  ].join("\n");
+}
+
 type CommentTarget = Resolved<ForgesTools.DeleteCommentParams> &
   Partial<Pick<ForgesTools.UpdateThreadCommentParams, "threadId" | "body">>;
 
@@ -230,6 +244,12 @@ const confirm: Record<string, PiConfirm> = {
   forges_pull_requests_merge: async (input) => ({
     title: "Merge pull request?",
     message: mergeApprovalMessage(await resolved<ForgesTools.MergePullRequestParams>(input)),
+  }),
+  forges_pull_requests_reviews_dismiss: async (input) => ({
+    title: "Dismiss review?",
+    message: dismissApprovalMessage(
+      await resolved<ForgesTools.DismissPullRequestReviewParams>(input),
+    ),
   }),
   forges_issues_comments_update: commentConfirm("Edit issue comment?"),
   forges_issues_comments_delete: commentConfirm("Delete issue comment?"),

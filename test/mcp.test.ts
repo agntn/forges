@@ -58,6 +58,7 @@ const mocks = vi.hoisted(() => {
     listChecks: vi.fn(),
     listReviews: vi.fn(),
     getReview: vi.fn(),
+    dismissReview: vi.fn(),
     search: vi.fn(),
     searchGlobal: vi.fn(),
     get: vi.fn(),
@@ -155,6 +156,7 @@ const toolNames = [
   "forges_pull_requests_checks",
   "forges_pull_requests_reviews",
   "forges_pull_requests_reviews_get",
+  "forges_pull_requests_reviews_dismiss",
   "forges_pull_requests_comments",
   "forges_pull_requests_comments_get",
   "forges_pull_requests_reactions",
@@ -193,6 +195,7 @@ const writingTools = new Set([
   "forges_pull_requests_create",
   "forges_pull_requests_update",
   "forges_pull_requests_merge",
+  "forges_pull_requests_reviews_dismiss",
   "forges_releases_create",
   "forges_releases_update",
   "forges_auth_reload",
@@ -325,6 +328,7 @@ describe("forges MCP server", () => {
           "forges_issues_update",
           "forges_pull_requests_update",
           "forges_pull_requests_merge",
+          "forges_pull_requests_reviews_dismiss",
           "forges_issues_comments_update",
           "forges_issues_comments_delete",
           "forges_pull_requests_comments_update",
@@ -1531,6 +1535,40 @@ describe("forges MCP server", () => {
       { reviewId: review.id },
     );
     expect(JSON.parse(text(full.content))).toEqual({ platform: "github", result: review });
+  });
+
+  it("dismisses a review by its id and refuses one without a message", async () => {
+    const review = {
+      id: "77",
+      state: "dismissed",
+      body: "Please fix the cursor.",
+      author: { login: "coderabbitai[bot]" },
+      revision: "abc123",
+      submittedAt: "2026-12-02T10:00:00Z",
+      url: "https://github.com/agntn/forges/pull/107#pullrequestreview-77",
+    };
+    mocks.pullRequests.dismissReview.mockResolvedValue(review);
+    const client = await connectTestClient();
+
+    const response = await client.callTool({
+      name: "forges_pull_requests_reviews_dismiss",
+      arguments: { repo: "agntn/forges", number: 107, reviewId: "77", message: "Fixed in abc123." },
+    });
+
+    expect(mocks.pullRequests.dismissReview).toHaveBeenCalledWith(
+      { owner: "agntn", repo: "forges", number: 107 },
+      { reviewId: "77", message: "Fixed in abc123." },
+    );
+    expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: review });
+
+    mocks.pullRequests.dismissReview.mockClear();
+    const blank = await client.callTool({
+      name: "forges_pull_requests_reviews_dismiss",
+      arguments: { repo: "agntn/forges", number: 107, reviewId: "77", message: "  " },
+    });
+    expect(blank.isError).toBe(true);
+    expect(text(blank.content)).toContain("A dismissal needs a message");
+    expect(mocks.pullRequests.dismissReview).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -7,7 +7,12 @@ import { cursorScope, decodeCursor, encodeCursor, type PagePosition } from "./cu
 import { ForgesError, NotFoundError } from "./errors.ts";
 import { assertCommitPatchOptions } from "./commit-patch.ts";
 import { assertCiId, assertCiJobLogOptions } from "./ci-job-log.ts";
-import { assertIssueUpdate, assertMergeInput, assertPullRequestUpdate } from "./update-input.ts";
+import {
+  assertDismissInput,
+  assertIssueUpdate,
+  assertMergeInput,
+  assertPullRequestUpdate,
+} from "./update-input.ts";
 import { assertIssueMetadata, hasIssueMetadata, quoted } from "./issue-fields.ts";
 import {
   assertRepositoryContentsOptions,
@@ -67,6 +72,7 @@ import type {
   ListTagsOptions,
   ListThreadOptions,
   MergePullRequestInput,
+  DismissPullRequestReviewInput,
   Owner,
   PageResult,
   PullRequest,
@@ -834,6 +840,18 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
         assertInput(review, { call: "pullRequests.getReview", shape: { reviewId: "string" } });
         return this.getPullRequestReview(pull, { reviewId: review.reviewId });
       },
+      dismissReview: async (pull, input) => {
+        this.#assertIssue(pull, "pullRequests.dismissReview");
+        assertInput(input, {
+          call: "pullRequests.dismissReview",
+          shape: { reviewId: "string", message: "string" },
+        });
+        assertDismissInput(input, this.#platform);
+        return this.dismissPullRequestReview(pull, {
+          reviewId: input.reviewId,
+          message: input.message,
+        });
+      },
       search: async (ref, request) => {
         assertRepoRef(ref, "pullRequests.search");
         assertInput(request, { call: "pullRequests.search", shape: { query: "string" } });
@@ -1333,6 +1351,12 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     _review: { reviewId: string },
   ): Promise<PullRequestReview> {
     return this.#unsupported("Individual pull request reviews are not supported by this provider");
+  }
+  protected dismissPullRequestReview(
+    _pull: IssueRef,
+    _input: DismissPullRequestReviewInput,
+  ): Promise<PullRequestReview> {
+    return this.#unsupported("Dismissing pull request reviews is not supported by this provider");
   }
   protected searchPullRequests(
     _repo: RepoRef,
