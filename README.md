@@ -209,8 +209,9 @@ A class extending `Provider`, the typed mappers, and a 501 for every method you 
 
 ```bash
 pnpm install     # docs/ too, one workspace and one lockfile
-pnpm test        # vp test in watch mode
-pnpm test:run    # single run, as CI does
+pnpm test        # one run, then it actually exits
+pnpm test:watch  # vp test in watch mode
+pnpm test:run    # the same single run, the name CI calls
 pnpm typecheck   # tsc, then build, then the extension graph
 pnpm lint
 pnpm run docs    # the site, it bundles src/
