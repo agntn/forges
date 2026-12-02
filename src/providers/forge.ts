@@ -770,6 +770,14 @@ export abstract class ForgeBackedProvider<
 
   /** Reads the issue first, so a pull request never gets moved. */
   protected override async transferIssue(issue: IssueRef, target: RepoRef): Promise<Issue> {
+    await this.forgeCall(async (forge) => {
+      if (forge.capabilities.threads.transfer === false) {
+        throw new ForgesError(`${forge.forge} does not support threads.transfer`, {
+          status: 501,
+          platform: this.#platform,
+        });
+      }
+    });
     await this.getIssue(issue);
     const moved = await this.forgeCall((forge) =>
       forge.threads.transfer(

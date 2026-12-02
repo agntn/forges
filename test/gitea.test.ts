@@ -255,6 +255,21 @@ describe("Gitea Provider", () => {
     provider = new GiteaProvider({ token: "test-token" });
   });
 
+  describe("issues.transfer", () => {
+    it("answers 501 before reading the issue, since Gitea moves no issues", async () => {
+      forge.capabilities.threads.transfer = false;
+      try {
+        await expect(
+          provider.issues.transfer({ owner: "o", repo: "r", number: 1 }, { owner: "o", repo: "s" }),
+        ).rejects.toMatchObject({ status: 501, platform: "gitea" });
+        expect(mockClient).not.toHaveBeenCalled();
+        expect(forge.threads.get).not.toHaveBeenCalled();
+      } finally {
+        forge.capabilities.threads.transfer = true;
+      }
+    });
+  });
+
   describe("code.search", () => {
     it("fails explicitly because the provider has no code-search endpoint", async () => {
       await expect(provider.code.search("Provider")).rejects.toMatchObject({ status: 501 });
