@@ -430,6 +430,8 @@ async function answersAfterBareNotification(bin, environment) {
   const child = spawn(process.execPath, [bin, "mcp"], {
     env: { ...inherited, ...environment },
     stdio: ["pipe", "pipe", "ignore"],
+    /** Silence gets ten seconds, not the whole CI job. */
+    timeout: 10_000,
   });
   child.stdin.write(opening.map((message) => `${JSON.stringify(message)}\n`).join(""));
   try {
@@ -437,7 +439,7 @@ async function answersAfterBareNotification(bin, environment) {
       const message = JSON.parse(line);
       if (message.id === 2) return message;
     }
-    throw new Error("forges mcp closed before answering tools/list");
+    throw new Error("forges mcp closed or timed out before answering tools/list");
   } finally {
     child.kill();
   }
