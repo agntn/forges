@@ -764,9 +764,15 @@ export function forgesToolSchemas() {
     number: Type.Integer({ description: "Number of the issue to move", minimum: 1 }),
     targetRepo: Type.String({
       description:
-        "Repository the issue moves to: a bare name under the same owner, or owner/name. GitHub moves only within one owner",
+        "Repository the issue moves to: a bare name under the source owner, or owner/name. GitHub moves only within one owner",
       minLength: 1,
     }),
+    targetOwner: Type.Optional(
+      Type.String({
+        description: "Owner for a bare targetRepo, such as a nested GitLab group parent/child",
+        minLength: 1,
+      }),
+    ),
     account,
   });
   const removeSubIssueParameters = closed({

@@ -476,6 +476,20 @@ describe("configured provider", () => {
     });
   });
 
+  it("moves into a nested GitLab group through targetOwner", async () => {
+    const moved = await transferIssue({
+      platform: "gitlab",
+      repo: "grp/old",
+      number: 15,
+      targetRepo: "project",
+      targetOwner: "parent/child",
+    });
+
+    expect(moved.details.result).toMatchObject({
+      url: "https://github.com/parent/child/project/issues/371",
+    });
+  });
+
   it("refuses a malformed target before resolving credentials", async () => {
     await expect(
       transferIssue({ repo: "agntn/chains", number: 106, targetRepo: "a/b/c" }),

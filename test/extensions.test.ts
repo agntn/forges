@@ -1484,6 +1484,32 @@ describe("Forges Pi extension", () => {
     expect(result.details.result).toMatchObject({ number: 371 });
   });
 
+  it("names a nested GitLab target the way the write resolves it", async () => {
+    const confirm = vi.fn().mockResolvedValue(true);
+    mocks.issues.transfer.mockResolvedValue({ number: 4 });
+    const tool = requirePiTool(await registerPiTools(), "forges_issues_transfer");
+
+    await tool.execute(
+      "test",
+      {
+        platform: "gitlab",
+        repo: "grp/old",
+        number: 15,
+        targetRepo: "project",
+        targetOwner: "a/b",
+      },
+      undefined,
+      undefined,
+      approvalPiContext(confirm),
+    );
+
+    expect(confirm.mock.calls[0]?.[1]).toContain("Move to     a/b/project");
+    expect(mocks.issues.transfer).toHaveBeenCalledWith(
+      { owner: "grp", repo: "old", number: 15 },
+      { owner: "a/b", repo: "project" },
+    );
+  });
+
   it("moves nothing when the transfer is declined", async () => {
     const tool = requirePiTool(await registerPiTools(), "forges_issues_transfer");
     await expect(
