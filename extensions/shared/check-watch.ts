@@ -374,7 +374,7 @@ function watchTarget(input: unknown): WatchTarget {
     throw refusal("headSha goes with a pull request number, not with ref", "/headSha");
   }
   const place = only(args, ["platform", "owner", "repo"]);
-  const repository = [text(args.owner), text(args.repo)].filter(Boolean).join("/");
+  const repository = repositoryName(args);
   const platform = text(args.platform) ?? "github";
   const at = ref === undefined ? `#${number}` : `@${ref}`;
   const scope = `${platform}:${repository.toLowerCase()}`;
@@ -388,6 +388,18 @@ function watchTarget(input: unknown): WatchTarget {
     args: ref === undefined ? { ...place, number, ...only(args, ["headSha"]) } : { ...place, ref },
     minutes,
   };
+}
+
+/**
+ * One spelling per repository, whether the owner came apart or inside `repo`.
+ *
+ * @param args - Arguments that passed the schema.
+ * @returns {string} `owner/name`.
+ */
+function repositoryName(args: Readonly<Record<string, unknown>>): string {
+  const repo = text(args.repo) ?? "";
+  const owner = text(args.owner);
+  return repo.includes("/") || owner === undefined ? repo : `${owner}/${repo}`;
 }
 
 /**
@@ -515,7 +527,7 @@ async function restOf(
     if (next.staleHead !== undefined) return { ...next, settled: false };
     state = { ...state, rows: [...state.rows, ...next.rows], more: next.more, cursor: next.cursor };
   }
-  return state;
+  return state.rows.some((row) => row.conclusion === null) ? { ...state, settled: false } : state;
 }
 
 /**

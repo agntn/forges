@@ -378,6 +378,37 @@ describe("forges_checks_watch", () => {
     expect(host.messages).toHaveLength(1);
   });
 
+  it("keeps waiting when a later page holds a check that started again", async () => {
+    const { move, pages, tools } = checkTools(answer([row("build", null)]));
+    const host = session();
+    const watches = new CheckWatches(tools, host.api);
+    pages.p2 = answer([row("e2e", null)]);
+
+    await watches.tool.execute({ repo: "agntn/forges", number: 7 }, { host: tui });
+    move(answer([row("build", "success")], { nextCursor: "p2" }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(host.messages).toEqual([]);
+    watches.stop();
+  });
+
+  it("treats an owner given apart and inside repo as one target", async () => {
+    const { move, tools } = checkTools(answer([row("build", null)]));
+    const host = session();
+    const watches = new CheckWatches(tools, host.api);
+
+    await watches.tool.execute({ owner: "agntn", repo: "forges", number: 7 }, { host: tui });
+    await watches.tool.execute({ owner: "agntn", repo: "agntn/forges", number: 7 }, { host: tui });
+    await watches.tool.execute({ repo: "agntn/forges", number: 7 }, { host: tui });
+    move(answer([row("build", "success")]));
+    await vi.runAllTimersAsync();
+
+    expect(host.messages).toHaveLength(1);
+    expect(new Set(host.entries.map((entry) => entry.data.key))).toEqual(
+      new Set(["github:agntn/forges#7"]),
+    );
+  });
+
   it("caps the watches running at once", async () => {
     const { tools } = checkTools(answer([row("build", null)]));
     const watches = new CheckWatches(tools, session().api);
