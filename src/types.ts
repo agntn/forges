@@ -74,6 +74,12 @@ export interface Repository {
   /** Null when kept back (GitHub without push, GitLab anonymous) or moot, as on Artifacts. */
   merge: RepositoryMergeSettings | null;
   owner: Owner;
+  /** ISO 8601 creation time, absent where the platform leaves it out. */
+  createdAt?: string;
+  /** Last change the platform reports. GitLab counts any project activity. */
+  updatedAt?: string;
+  /** Last push, only on platforms that track one. */
+  pushedAt?: string;
 }
 
 /** Contribution workflow that a repository template belongs to. */

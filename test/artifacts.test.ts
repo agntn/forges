@@ -229,7 +229,17 @@ describe("repos", () => {
       viewerPermission: null,
       merge: null,
       owner: { login: "tools", avatarUrl: "" },
+      createdAt: "2026-10-01T10:00:00.000Z",
+      updatedAt: "2026-10-01T10:00:01.000Z",
     });
+  });
+
+  it("reports the last push once there is one", async () => {
+    serve(at(REPO_URL, () => envelope(repository({ last_push_at: "2026-10-02T08:00:00.000Z" }))));
+
+    const repo = await provider().repos.get({ owner: "tools", repo: "notes" });
+
+    expect(repo.pushedAt).toBe("2026-10-02T08:00:00.000Z");
   });
 
   it("points a fork at the repository it came from", async () => {

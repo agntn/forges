@@ -901,6 +901,36 @@ describe("GitHubProvider", () => {
       });
     });
 
+    it("maps activity times as UTC ISO 8601", async () => {
+      forge.repos.get.mockResolvedValueOnce({
+        raw: {
+          ...ghRepo,
+          created_at: "2026-03-05T13:30:28Z",
+          updated_at: "2026-11-09T13:59:53Z",
+          pushed_at: "2026-12-02T15:29:17Z",
+        },
+      });
+
+      const repo = await gh.repos.get({ owner: "octocat", repo: "hello-world" });
+
+      expect(repo).toMatchObject({
+        createdAt: "2026-03-05T13:30:28.000Z",
+        updatedAt: "2026-11-09T13:59:53.000Z",
+        pushedAt: "2026-12-02T15:29:17.000Z",
+      });
+    });
+
+    it("keeps a time it cannot parse as sent and skips a null one", async () => {
+      forge.repos.get.mockResolvedValueOnce({
+        raw: { ...ghRepo, created_at: "someday", pushed_at: null },
+      });
+
+      const repo = await gh.repos.get({ owner: "octocat", repo: "hello-world" });
+
+      expect(repo.createdAt).toBe("someday");
+      expect(repo).not.toHaveProperty("pushedAt");
+    });
+
     it("keeps omitted viewer permissions unknown", async () => {
       forge.repos.get.mockResolvedValueOnce({ raw: { ...ghRepo, permissions: undefined } });
 

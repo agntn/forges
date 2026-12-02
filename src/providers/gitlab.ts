@@ -124,6 +124,7 @@ import { normalizeReviewState } from "../review.ts";
 import { countDiffLines } from "../changed-file.ts";
 import { changesAssignees, nextAssignees } from "../update-input.ts";
 import { mergeSettings } from "../repository-merge.ts";
+import { repositoryTimes } from "../repository-times.ts";
 import { buildCommitPatch } from "../commit-patch.ts";
 import { slicePage } from "../pagination.ts";
 import { buildCiJobLog, cleanGitLabTrace, jobStarted, readJobLogText } from "../ci-job-log.ts";
@@ -215,6 +216,8 @@ interface GitLabProject {
   squash_option?: string | null;
   remove_source_branch_after_merge?: boolean | null;
   merge_requests_access_level?: string | null;
+  created_at?: string | null;
+  last_activity_at?: string | null;
 }
 
 interface GitLabJob {
@@ -709,6 +712,7 @@ export class GitLabProvider extends ForgeBackedProvider<GitLabRawTypes> {
       viewerPermission: mapGitLabPermission(raw.permissions),
       merge: mapGitLabMergeSettings(raw),
       owner: this.mapOwner(raw),
+      ...repositoryTimes({ createdAt: raw.created_at, updatedAt: raw.last_activity_at }),
     };
   }
 

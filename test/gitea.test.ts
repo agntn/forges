@@ -314,6 +314,25 @@ describe("Gitea Provider", () => {
   // --- repos ---
 
   describe("repos.list", () => {
+    it("moves offset times to UTC and reports no push time", async () => {
+      forge.repos.byOwner.mockReturnValueOnce(
+        listing({
+          items: raws(
+            giteaRepo({
+              created_at: "2022-11-06T07:24:57+01:00",
+              updated_at: "2026-12-02T20:25:34+01:00",
+            }),
+          ),
+        }),
+      );
+
+      const [repo] = (await provider.repos.list("testowner")).items;
+
+      expect(repo?.createdAt).toBe("2022-11-06T06:24:57.000Z");
+      expect(repo?.updatedAt).toBe("2026-12-02T19:25:34.000Z");
+      expect(repo).not.toHaveProperty("pushedAt");
+    });
+
     it("lists an owner's repositories through forges", async () => {
       forge.repos.byOwner.mockReturnValueOnce(
         listing({
