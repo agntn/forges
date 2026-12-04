@@ -4,8 +4,8 @@ packages:
 gitChecks: false
 
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
+  vite: npm:@voidzero-dev/vite-plus-core@1.6.0
+  vite-plus: 1.8.0
 
 # One version per name for the library and docs/, which bundles the library from ../src.
 catalogs:
@@ -18,8 +18,8 @@ catalogs:
     docus: 5.15.0
     forges: 0.4.1
     h3: 1.15.11
-    nitropack: 2.13.6
-    nuxt: 4.6.4
+    nitropack: 2.14.0
+    nuxt: 4.7.1
     ohash: 2.0.12
     ufo: 1.6.4
     unstorage: 1.17.6
@@ -30,20 +30,20 @@ catalogs:
     "@iconify-json/simple-icons": 1.2.104
     "@iconify-json/vscode-icons": 1.2.100
     "@modelcontextprotocol/client": 2.4.0
-    "@nuxt/content": 3.16.2
-    "@nuxt/ui": 4.12.2
+    "@nuxt/content": 3.17.0
+    "@nuxt/ui": 4.13.1
     "@oh-my-pi/omptype": 18.4.12
     "@oh-my-pi/pi-coding-agent": 18.4.12
     "@types/node": 24.19.2
-    "@vueuse/core": 15.0.0
+    "@vueuse/core": 15.1.0
     ai: 7.0.177
     jiti: 2.7.0
     obuild: 0.4.45
-    shiki: 4.5.0
+    shiki: 4.6.0
     typebox: 1.4.7
     typescript: 5.9.3
     vue-tsc: 3.3.14
-    wrangler: 4.152.0
+    wrangler: 4.170.0
 
 cleanupUnusedCatalogs: true
 
