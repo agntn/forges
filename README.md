@@ -70,7 +70,7 @@ GitHub's first hello. Default branch is still `master`.
 
 ### Commands
 
-Every agent tool is a command too. Drop the `forges_` prefix, swap underscores for dashes, and `forges_repos_get` becomes `forges repos-get`:
+Every agent tool is a command too, except the `_many` ones, since a command takes one key. Drop the `forges_` prefix, swap underscores for dashes, and `forges_repos_get` becomes `forges repos-get`:
 
 | Want to...           | Run                                                                         |
 | -------------------- | --------------------------------------------------------------------------- |

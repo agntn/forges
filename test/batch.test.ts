@@ -91,6 +91,7 @@ describe("list tools", () => {
       ["forges_pull_requests_get", { number: [1, 2] }],
       ["forges_threads_get", { number: 1, threadId: ["a", "b"] }],
       ["forges_threads_resolve", { number: 1, threadId: ["a", "b"] }],
+      ["forges_threads_unresolve", { number: 1, threadId: ["a", "b"] }],
     ] as const) {
       const answer = await call(name, { repo: "agntn/forges", ...args });
       expect(answer.isError, name).toBe(true);

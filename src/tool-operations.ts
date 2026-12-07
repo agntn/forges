@@ -839,7 +839,8 @@ export interface GetIssuesParams extends RepositoryParams {
   maxChars?: number;
 }
 
-export interface GetPullRequestParams extends GetRepositoryItemParams, ItemBodyOptions {
+export interface GetPullRequestParams extends RepositoryParams, ItemBodyOptions {
+  number: number;
   /** Also list the issues the pull request closes on merge. */
   closingIssues?: boolean;
 }
