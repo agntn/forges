@@ -97,17 +97,14 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     });
   const searchPage = (item: TSchema, more: TProperties = {}) =>
     page(item, { incomplete: Type.Boolean(), ...more });
-  /** One key, or a list answered in order with each key's result or error. */
-  const oneOrBatch = (item: TSchema, key: Readonly<Record<string, TSchema>>) =>
-    Type.Union([
-      item,
-      Type.Array(
-        Type.Union([
-          Type.Object({ ...key, result: item }),
-          Type.Object({ ...key, error: Type.String() }),
-        ]),
-      ),
-    ]);
+  /** A list answered in order with each key's result or error. */
+  const eachOf = (item: TSchema, key: Readonly<Record<string, TSchema>>) =>
+    Type.Array(
+      Type.Union([
+        Type.Object({ ...key, result: item }),
+        Type.Object({ ...key, error: Type.String() }),
+      ]),
+    );
   const answer = (result: TSchema) =>
     Type.Object({
       platform: Type.String(),
@@ -147,8 +144,9 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
       searchPage(Type.Object({ ...issue, ...hitBody, ...repository }), resultLimit),
     ),
     forges_issues_search: answer(searchPage(Type.Object({ ...issue, ...hitBody }))),
-    forges_issues_get: answer(
-      oneOrBatch(Type.Object({ ...issue, ...bodySlice }), { number: issueNumber }),
+    forges_issues_get: answer(Type.Object({ ...issue, ...bodySlice })),
+    forges_issues_get_many: answer(
+      eachOf(Type.Object({ ...issue, ...bodySlice }), { number: issueNumber }),
     ),
     forges_issues_comments: anyPage,
     forges_issues_comments_get: anything,
@@ -169,8 +167,9 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
       searchPage(Type.Object({ ...pullRequestHit, ...hitBody, ...repository }), resultLimit),
     ),
     forges_pull_requests_search: answer(searchPage(Type.Object({ ...pullRequestHit, ...hitBody }))),
-    forges_pull_requests_get: answer(
-      oneOrBatch(Type.Object({ ...pullRequest, ...bodySlice }), { number: Type.Integer() }),
+    forges_pull_requests_get: answer(Type.Object({ ...pullRequest, ...bodySlice })),
+    forges_pull_requests_get_many: answer(
+      eachOf(Type.Object({ ...pullRequest, ...bodySlice }), { number: Type.Integer() }),
     ),
     forges_pull_requests_files: anyPage,
     forges_pull_requests_checks: anyPage,
@@ -191,12 +190,15 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_users_authenticated: anything,
     forges_auth_reload: anything,
     forges_threads_list: answer(page(thread)),
-    forges_threads_get: answer(oneOrBatch(thread, { threadId: Type.String() })),
+    forges_threads_get: answer(thread),
+    forges_threads_get_many: answer(eachOf(thread, { threadId: Type.String() })),
     forges_threads_reply: anything,
     forges_threads_comments_update: anything,
     forges_threads_comments_delete: anything,
     forges_threads_resolve: anything,
+    forges_threads_resolve_many: anything,
     forges_threads_unresolve: anything,
+    forges_threads_unresolve_many: anything,
     forges_local_inspect: anything,
     forges_local_merge_verify: anything,
   };

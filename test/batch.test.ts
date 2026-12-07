@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { NotFoundError } from "../src/errors.ts";
 import { createMcpServer } from "../src/mcp.ts";
 import { resetPinnedProviders } from "../src/tool-operations.ts";
-import { forgesCommands, forgesTools } from "../src/tools.ts";
 
 const mocks = vi.hoisted(() => {
   const issues = { get: vi.fn() };
@@ -76,7 +75,7 @@ afterEach(async () => {
   await Promise.all(openConnections.splice(0).map((connection) => connection.close()));
 });
 
-describe("batch keys", () => {
+describe("list tools", () => {
   it("reads one issue exactly as before", async () => {
     mocks.issues.get.mockResolvedValue(issue(391));
     const answer = await call("forges_issues_get", { repo: "agntn/forges", number: 391 });
@@ -86,6 +85,19 @@ describe("batch keys", () => {
     expect(Array.isArray(parsed.result)).toBe(false);
   });
 
+  it("keeps a list away from the single tools", async () => {
+    for (const [name, args] of [
+      ["forges_issues_get", { number: [1, 2] }],
+      ["forges_pull_requests_get", { number: [1, 2] }],
+      ["forges_threads_get", { number: 1, threadId: ["a", "b"] }],
+      ["forges_threads_resolve", { number: 1, threadId: ["a", "b"] }],
+    ] as const) {
+      const answer = await call(name, { repo: "agntn/forges", ...args });
+      expect(answer.isError, name).toBe(true);
+    }
+    expect(mocks.createProvider).not.toHaveBeenCalled();
+  });
+
   /* Issue 1 answers last, so the order comes from the input. */
   it("reads several issues in input order, a missing one as its own error", async () => {
     mocks.issues.get.mockImplementation(async ({ number }: { number: number }) => {
@@ -93,7 +105,10 @@ describe("batch keys", () => {
       if (number === 1) await new Promise((resolve) => setTimeout(resolve, 20));
       return issue(number);
     });
-    const answer = await call("forges_issues_get", { repo: "agntn/forges", number: [1, 2, 3] });
+    const answer = await call("forges_issues_get_many", {
+      repo: "agntn/forges",
+      numbers: [1, 2, 3],
+    });
 
     expect(answer.isError).toBe(false);
     const { result } = JSON.parse(answer.text);
@@ -107,15 +122,15 @@ describe("batch keys", () => {
   it("splits the body ceiling across a batch instead of multiplying it", async () => {
     mocks.issues.get.mockImplementation(async ({ number }: { number: number }) => issue(number));
     const numbers = Array.from({ length: 10 }, (_, index) => index + 1);
-    const answer = await call("forges_issues_get", { repo: "agntn/forges", number: numbers });
+    const answer = await call("forges_issues_get_many", { repo: "agntn/forges", numbers });
     const { result } = JSON.parse(answer.text);
     expect(
       result.every((item: { result: { body: string } }) => item.result.body.length === 20_000),
     ).toBe(true);
 
-    const greedy = await call("forges_issues_get", {
+    const greedy = await call("forges_issues_get_many", {
       repo: "agntn/forges",
-      number: numbers,
+      numbers,
       maxChars: 20_001,
     });
     expect(greedy.isError).toBe(true);
@@ -123,34 +138,34 @@ describe("batch keys", () => {
   });
 
   it("keeps a continuation to a single body", async () => {
-    const answer = await call("forges_pull_requests_get", {
+    const answer = await call("forges_pull_requests_get_many", {
       repo: "agntn/forges",
-      number: [1, 2],
+      numbers: [1, 2],
       offset: 20_000,
       bodyHash: "0123456789abcdef",
     });
     expect(answer.isError).toBe(true);
-    expect(answer.text).toContain("pass the single number they came with");
+    expect(answer.text).toContain("offset");
     expect(mocks.pullRequests.get).not.toHaveBeenCalled();
   });
 
-  it("refuses an oversized or empty batch before any request", async () => {
-    for (const number of [Array.from({ length: 11 }, (_, index) => index + 1), []]) {
-      const answer = await call("forges_issues_get", { repo: "agntn/forges", number });
+  it("refuses an oversized or empty list before any request", async () => {
+    for (const numbers of [Array.from({ length: 11 }, (_, index) => index + 1), []]) {
+      const answer = await call("forges_issues_get_many", { repo: "agntn/forges", numbers });
       expect(answer.isError).toBe(true);
     }
     expect(mocks.issues.get).not.toHaveBeenCalled();
     expect(mocks.createProvider).not.toHaveBeenCalled();
   });
 
-  it("passes closingIssues to every pull request of a batch", async () => {
+  it("passes closingIssues to every pull request of a list", async () => {
     mocks.pullRequests.get.mockImplementation(async ({ number }: { number: number }) => ({
       ...issue(number),
       closingIssues: [],
     }));
-    await call("forges_pull_requests_get", {
+    await call("forges_pull_requests_get_many", {
       repo: "agntn/forges",
-      number: [393, 397],
+      numbers: [393, 397],
       closingIssues: true,
     });
     expect(mocks.pullRequests.get.mock.calls).toEqual([
@@ -167,10 +182,10 @@ describe("batch keys", () => {
         return thread(threadId, true);
       },
     );
-    const answer = await call("forges_threads_resolve", {
+    const answer = await call("forges_threads_resolve_many", {
       repo: "agntn/forges",
       number: 398,
-      threadId: ["PRRT_a", "PRRT_b", "PRRT_c"],
+      threadIds: ["PRRT_a", "PRRT_b", "PRRT_c"],
     });
 
     expect(answer.isError).toBe(false);
@@ -191,7 +206,7 @@ describe("batch keys", () => {
     expect(mocks.threads.resolve).toHaveBeenCalledTimes(3);
   });
 
-  it("reads a batch in parallel and writes it one thread at a time", async () => {
+  it("reads a list in parallel and writes it one thread at a time", async () => {
     let inFlight = 0;
     let peak = 0;
     const tracked = async (_pull: unknown, { threadId }: { threadId: string }) => {
@@ -203,16 +218,16 @@ describe("batch keys", () => {
     };
     mocks.threads.get.mockImplementation(tracked);
     mocks.threads.resolve.mockImplementation(tracked);
-    const threadId = ["a", "b", "c"];
+    const threadIds = ["a", "b", "c"];
 
-    await call("forges_threads_get", { repo: "a/b", number: 1, threadId });
+    await call("forges_threads_get_many", { repo: "a/b", number: 1, threadIds });
     expect(peak).toBe(3);
     peak = 0;
-    await call("forges_threads_resolve", { repo: "a/b", number: 1, threadId });
+    await call("forges_threads_resolve_many", { repo: "a/b", number: 1, threadIds });
     expect(peak).toBe(1);
   });
 
-  it("unresolves and reads threads in a batch too", async () => {
+  it("unresolves and reads threads in a list too", async () => {
     mocks.threads.unresolve.mockImplementation(
       async (_pull: unknown, { threadId }: { threadId: string }) => thread(threadId, false),
     );
@@ -220,34 +235,18 @@ describe("batch keys", () => {
       async (_pull: unknown, { threadId }: { threadId: string }) => thread(threadId, true),
     );
     const reopened = JSON.parse(
-      (await call("forges_threads_unresolve", { repo: "a/b", number: 1, threadId: ["x", "y"] }))
-        .text,
+      (
+        await call("forges_threads_unresolve_many", {
+          repo: "a/b",
+          number: 1,
+          threadIds: ["x", "y"],
+        })
+      ).text,
     );
     expect(reopened.result.map((item: { threadId: string }) => item.threadId)).toEqual(["x", "y"]);
     const read = JSON.parse(
-      (await call("forges_threads_get", { repo: "a/b", number: 1, threadId: ["x"] })).text,
+      (await call("forges_threads_get_many", { repo: "a/b", number: 1, threadIds: ["x"] })).text,
     );
     expect(read.result[0].result.comments).toHaveLength(1);
-  });
-
-  it("keeps one plain word per key on the CLI", () => {
-    const commands = new Map(forgesCommands().map((command) => [command.name, command]));
-    expect([...commands.keys()].toSorted()).toEqual([
-      "forges_issues_get",
-      "forges_pull_requests_get",
-      "forges_threads_get",
-      "forges_threads_resolve",
-      "forges_threads_unresolve",
-    ]);
-    const tools = new Map(forgesTools().map((tool) => [tool.name, tool]));
-    for (const [name, command] of commands) {
-      const key = name.startsWith("forges_threads_") ? "threadId" : "number";
-      expect(JSON.stringify(command.input.properties[key])).not.toContain('"array"');
-      expect(JSON.stringify(tools.get(name)?.input.properties[key])).toContain('"array"');
-      expect(command.description).not.toMatch(/up to 10/u);
-      expect(tools.get(name)?.description).toMatch(/up to 10/u);
-      expect(JSON.stringify(command.guidelines)).not.toMatch(/one list|a list of ids/u);
-      expect(command.snippet).toBe(tools.get(name)?.snippet);
-    }
   });
 });

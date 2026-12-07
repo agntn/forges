@@ -25,7 +25,9 @@ const writes = [
   "forges_threads_comments_update",
   "forges_threads_comments_delete",
   "forges_threads_resolve",
+  "forges_threads_resolve_many",
   "forges_threads_unresolve",
+  "forges_threads_unresolve_many",
 ];
 
 describe("tool effects", () => {

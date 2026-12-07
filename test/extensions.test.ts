@@ -138,6 +138,7 @@ const toolNames = [
   "forges_issues_search_global",
   "forges_issues_search",
   "forges_issues_get",
+  "forges_issues_get_many",
   "forges_issues_comments",
   "forges_issues_comments_get",
   "forges_issues_reactions",
@@ -156,6 +157,7 @@ const toolNames = [
   "forges_pull_requests_search_global",
   "forges_pull_requests_search",
   "forges_pull_requests_get",
+  "forges_pull_requests_get_many",
   "forges_pull_requests_files",
   "forges_pull_requests_checks",
   "forges_pull_requests_reviews",
@@ -176,11 +178,14 @@ const toolNames = [
   "forges_auth_reload",
   "forges_threads_list",
   "forges_threads_get",
+  "forges_threads_get_many",
   "forges_threads_reply",
   "forges_threads_comments_update",
   "forges_threads_comments_delete",
   "forges_threads_resolve",
+  "forges_threads_resolve_many",
   "forges_threads_unresolve",
+  "forges_threads_unresolve_many",
   "forges_local_inspect",
   "forges_local_merge_verify",
 ];
@@ -361,7 +366,7 @@ describe("Forges Pi extension", () => {
     }
   });
 
-  it("hands Pi codemode the issue as an object, a batch included", async () => {
+  it("hands Pi codemode the issue as an object, a list included", async () => {
     const issue = (number: number) => ({
       id: String(number),
       number,
@@ -389,9 +394,9 @@ describe("Forges Pi extension", () => {
       undefined,
       unusedPiContext,
     );
-    const many = await tool.execute(
+    const many = await requirePiTool(tools, "forges_issues_get_many").execute(
       "test",
-      { repo: "agntn/forges", number: [1, 2] },
+      { repo: "agntn/forges", numbers: [1, 2] },
       undefined,
       undefined,
       unusedPiContext,
@@ -1325,11 +1330,13 @@ describe("Forges Pi extension", () => {
     });
     const plain = { repo: "agntn/forges" };
     expect(prepare("forges_repos_get", plain)).toBe(plain);
-    expect(prepare("forges_issues_get", { number: "[390, 391]" })).toEqual({ number: [390, 391] });
-    expect(prepare("forges_threads_resolve", { threadId: '["PRRT_a","PRRT_b"]' })).toEqual({
-      threadId: ["PRRT_a", "PRRT_b"],
+    expect(prepare("forges_issues_get_many", { numbers: "[390, 391]" })).toEqual({
+      numbers: [390, 391],
     });
-    for (const args of [{ number: 391 }, { number: "I8ZQ2A" }, { threadId: "PRRT_a" }]) {
+    expect(prepare("forges_threads_resolve_many", { threadIds: '["PRRT_a","PRRT_b"]' })).toEqual({
+      threadIds: ["PRRT_a", "PRRT_b"],
+    });
+    for (const args of [{ number: 391 }, { number: "I8ZQ2A" }]) {
       expect(prepare("forges_issues_get", args)).toBe(args);
     }
     expect(prepare("forges_issues_update", { addAssignees: "[1]" })).toEqual({
@@ -2144,7 +2151,9 @@ describe("Forges OMP extension", () => {
       forges_threads_comments_update: true,
       forges_threads_comments_delete: true,
       forges_threads_resolve: true,
+      forges_threads_resolve_many: true,
       forges_threads_unresolve: true,
+      forges_threads_unresolve_many: true,
     };
 
     for (const tool of tools.values()) {

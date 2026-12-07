@@ -97,7 +97,7 @@ function repositoryTarget(record: Readonly<Record<string, unknown>>): string | u
   return withNumber(record, `${owner}/${repo}`);
 }
 
-/** A batch lists its keys: `#390, #391`. */
+/** A `_many` call lists its keys: `#390, #391`. */
 function scalars(
   record: Readonly<Record<string, unknown>>,
   key: string,
@@ -110,12 +110,22 @@ function scalars(
 }
 
 function withNumber(record: Readonly<Record<string, unknown>>, target: string): string {
-  const number = scalars(record, "number", ", #");
+  const number = scalar(record, "number") ?? scalars(record, "numbers", ", #");
   return number ? `${target}#${number}` : target;
 }
 
 function callSubject(record: Readonly<Record<string, unknown>>): string | undefined {
-  for (const key of ["query", "title", "username", "sha", "tag", "key", "threadId", "commentId"]) {
+  for (const key of [
+    "query",
+    "title",
+    "username",
+    "sha",
+    "tag",
+    "key",
+    "threadId",
+    "threadIds",
+    "commentId",
+  ]) {
     const value = scalars(record, key, ", ");
     if (value) return sanitizeTerminalText(value);
   }

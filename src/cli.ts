@@ -50,7 +50,7 @@ const argv = process.argv.slice(2);
 if (argv.length === 1 && argv[0] === "mcp") {
   await (await loadMcpCommand()).serveMcp();
 } else {
-  const [{ runCli }, { forgesCommands, forgesTools }, { ForgesError }] = await Promise.all([
+  const [{ runCli }, { forgesTools }, { ForgesError }] = await Promise.all([
     import("@agntn/tools/cli"),
     import("./tools.ts"),
     import("./errors.ts"),
@@ -61,8 +61,8 @@ if (argv.length === 1 && argv[0] === "mcp") {
       version,
       description:
         "One API for GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket, and Cloudflare Artifacts",
-      tools: forgesTools(),
-      commands: forgesCommands(),
+      /** One key per command: lists are for agents, not shell lines. */
+      tools: forgesTools().filter((tool) => !tool.name.endsWith("_many")),
       mcp: true,
       expected: (error) => error instanceof ForgesError,
     },

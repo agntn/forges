@@ -66,21 +66,21 @@ describe("Forges tool TUI", () => {
     expect(read).toBe("◌ ◈ Forges Issue agntn/forges#42");
   });
 
-  it("names every item of a batch call and counts the failed ones", () => {
+  it("names every item of a list call and counts the failed ones", () => {
     const call = renderToolCall(
       {
-        name: "forges_threads_resolve",
-        label: "◌ Resolve Review Thread",
-        args: { repo: "agntn/forges", number: 398, threadId: ["PRRT_a", "PRRT_b"] },
+        name: "forges_threads_resolve_many",
+        label: "◌ Resolve Review Threads",
+        args: { repo: "agntn/forges", number: 398, threadIds: ["PRRT_a", "PRRT_b"] },
         options: { executionStarted: true, isPartial: true },
       },
       plain,
     );
     const issues = renderToolCall(
       {
-        name: "forges_issues_get",
-        label: "◈ Get Issue",
-        args: { repo: "agntn/forges", number: [390, 391] },
+        name: "forges_issues_get_many",
+        label: "◈ Get Issues",
+        args: { repo: "agntn/forges", numbers: [390, 391] },
         options: { executionStarted: true, isPartial: true },
       },
       plain,
@@ -94,11 +94,11 @@ describe("Forges tool TUI", () => {
     };
     const result = { content: [{ type: "text", text: JSON.stringify(details) }], details };
 
-    expect(call).toBe("◌ ◌ Resolve Review Thread PRRT_a, PRRT_b (write) agntn/forges#398");
-    expect(issues).toBe("◌ ◈ Get Issue agntn/forges#390, #391");
+    expect(call).toBe("◌ ◌ Resolve Review Threads PRRT_a, PRRT_b (write) agntn/forges#398");
+    expect(issues).toBe("◌ ◈ Get Issues agntn/forges#390, #391");
     expect(
       renderToolResult(
-        { name: "forges_threads_resolve", result, isError: false, options: {} },
+        { name: "forges_threads_resolve_many", result, isError: false, options: {} },
         plain,
       ),
     ).toBe("✓ (write) 2 items, 1 failed");
