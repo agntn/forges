@@ -153,7 +153,7 @@
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": ">=0.87.1 <2",
     "@earendil-works/pi-tui": ">=0.87.1 <2",
-    "@oh-my-pi/pi-coding-agent": ">=18.4.2 <19",
+    "@oh-my-pi/pi-coding-agent": ">=18.4.2 <20",
     "ai": ">=7.0.0 <8"
   },
   "peerDependenciesMeta": {

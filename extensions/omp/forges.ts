@@ -19,6 +19,7 @@ import {
 } from "../shared/tui.ts";
 import { CheckWatches } from "../shared/check-watch.ts";
 import { REPOSITORY_SECTION, repositoryContext } from "../shared/repository-context.ts";
+import { terminalRows } from "./rows.ts";
 
 /** Source in a checkout, the build in the package; both imports stay literal for OMP to see. */
 async function loadTools(): Promise<typeof ForgesToolList> {
@@ -41,19 +42,16 @@ async function appendRepositorySection(
 
 /** Registers the forges tools; the host validates the same schemas MCP and Pi do. */
 export default async function forgesOmpExtension(pi: ExtensionAPI): Promise<void> {
-  const { Text } = pi.pi;
   pi.setLabel("Forges");
 
   function statusRenderers(name: string, title: string): OmpRenderers {
     return {
       renderCall(args: unknown, options: RenderOptions, theme: StatusTheme) {
-        return new Text(renderToolCall({ name, label: title, args, options }, theme), 0, 0);
+        return terminalRows(renderToolCall({ name, label: title, args, options }, theme));
       },
       renderResult(result: RenderedToolResult, options: RenderOptions, theme: StatusTheme) {
-        return new Text(
+        return terminalRows(
           renderToolResult({ name, result, isError: result.isError === true, options }, theme),
-          0,
-          0,
         );
       },
     };
@@ -63,7 +61,6 @@ export default async function forgesOmpExtension(pi: ExtensionAPI): Promise<void
   const watches = new CheckWatches(forges, pi);
   const tools = [...forges, watches.tool];
   registerOmpTools(pi, tools, {
-    Text,
     renderers: Object.fromEntries(
       tools.map((tool) => [tool.name, statusRenderers(tool.name, tool.title)]),
     ),
