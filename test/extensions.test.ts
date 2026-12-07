@@ -2136,7 +2136,7 @@ describe("Forges OMP extension", () => {
     ]);
   });
 
-  it("counts wide Kana, keycaps and vertical forms as two cells", () => {
+  it("measures OMP row cells the way Bun.stringWidth does", () => {
     expect(terminalRows("123456789\u{1B000}").render(10)).toEqual(["123456789", "\u{1B000}"]);
     expect(terminalRows("1234567891\uFE0F\u20E3").render(10)).toEqual([
       "123456789",
@@ -2145,6 +2145,10 @@ describe("Forges OMP extension", () => {
     expect(terminalRows("  \uFE10\uFE10").render(4)).toEqual(["  \uFE10", "\uFE10"]);
     expect(terminalRows("\u{1B000}").render(1)).toEqual(["…"]);
     expect(terminalRows("1234567890").render(10)).toEqual(["1234567890"]);
+    expect(terminalRows("ab\u{1F1FA}\u{1F1F8}").render(4)).toEqual(["ab\u{1F1FA}\u{1F1F8}"]);
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+    expect(terminalRows(`${family}ab`).render(4)).toEqual([`${family}ab`]);
+    expect(terminalRows("\u2197\u2699ab").render(4)).toEqual(["\u2197\u2699ab"]);
   });
 
   it("keeps Pi and OMP parameter schemas aligned recursively", async () => {
