@@ -2,7 +2,7 @@ import { Type, type TObject, type TProperties, type TSchema } from "@agntn/tools
 
 import type { ForgesToolName } from "../extensions/shared/tool-effects.ts";
 
-/** `details` schemas. A write keeps the envelope, so a shape slip can't fake a failure. */
+/** `details` schemas, holding only the fields each library type promises. */
 export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
   const login = Type.Object({ login: Type.String() });
   const issueNumber = Type.Union([Type.Integer(), Type.String()]);
@@ -70,6 +70,13 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
   };
   const repository = { repository: Type.String() };
   const resultLimit = { resultLimit: Type.Union([Type.Integer(), Type.Null()]) };
+  const threadComment = Type.Object({
+    id: Type.String(),
+    body: Type.String(),
+    author: login,
+    url: Type.String(),
+    createdAt: Type.String(),
+  });
   const thread = Type.Object({
     id: Type.String(),
     isResolved: Type.Boolean(),
@@ -77,15 +84,53 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     path: Type.String(),
     line: Type.Union([Type.Integer(), Type.Null()]),
     startLine: Type.Union([Type.Integer(), Type.Null()]),
-    comments: Type.Array(
-      Type.Object({
-        id: Type.String(),
-        body: Type.String(),
-        author: login,
-        url: Type.String(),
-        createdAt: Type.String(),
-      }),
-    ),
+    comments: Type.Array(threadComment),
+  });
+  const comment = Type.Object({
+    id: Type.String(),
+    body: Type.String(),
+    author: login,
+    url: Type.String(),
+    createdAt: Type.String(),
+    updatedAt: Type.String(),
+  });
+  const deletion = Type.Object({ deleted: Type.Literal(true), commentId: Type.String() });
+  const review = Type.Object({
+    id: Type.String(),
+    state: Type.Enum(["approved", "changes_requested", "commented", "dismissed", "pending"]),
+    body: Type.String(),
+    author: login,
+    revision: Type.String(),
+    submittedAt: Type.String(),
+    url: Type.String(),
+  });
+  const release = Type.Object({
+    id: Type.String(),
+    tag: Type.String(),
+    name: Type.String(),
+    body: Type.String(),
+    draft: Type.Boolean(),
+    prerelease: Type.Boolean(),
+    author: login,
+    createdAt: Type.String(),
+    publishedAt: Type.String(),
+    url: Type.String(),
+  });
+  const user = Type.Object({
+    id: Type.String(),
+    login: Type.String(),
+    name: Type.String(),
+    email: Type.String(),
+    avatarUrl: Type.String(),
+    isAdmin: Type.Boolean(),
+    bio: Type.String(),
+    company: Type.String(),
+    location: Type.String(),
+    website: Type.String(),
+    followers: Type.Integer(),
+    following: Type.Integer(),
+    createdAt: Type.String(),
+    url: Type.String(),
   });
 
   const page = (item: TSchema, more: TProperties = {}) =>
@@ -115,6 +160,9 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
   const anything = answer(Type.Unknown());
   const anyPage = answer(page(Type.Unknown()));
   const anySearch = answer(searchPage(Type.Unknown()));
+  const writtenIssue = answer(Type.Object({ ...issue, body: Type.String() }));
+  const writtenPullRequest = answer(Type.Object({ ...pullRequest, body: Type.String() }));
+  const threads = answer(eachOf(thread, { threadId: Type.String() }));
 
   return {
     forges_repos_list: anyPage,
@@ -137,8 +185,8 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_commits_patch: anything,
     forges_releases_list: anyPage,
     forges_releases_get: anything,
-    forges_releases_create: anything,
-    forges_releases_update: anything,
+    forges_releases_create: answer(release),
+    forges_releases_update: answer(release),
     forges_issues_list: answer(page(Type.Object(issue))),
     forges_issues_search_global: answer(
       searchPage(Type.Object({ ...issue, ...hitBody, ...repository }), resultLimit),
@@ -152,16 +200,16 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_issues_comments_get: anything,
     forges_issues_reactions: anyPage,
     forges_issues_events: anyPage,
-    forges_issues_comments_create: anything,
-    forges_issues_comments_update: anything,
-    forges_issues_comments_delete: anything,
+    forges_issues_comments_create: answer(comment),
+    forges_issues_comments_update: answer(comment),
+    forges_issues_comments_delete: answer(deletion),
     forges_issues_fields: anything,
-    forges_issues_create: anything,
-    forges_issues_update: anything,
+    forges_issues_create: writtenIssue,
+    forges_issues_update: writtenIssue,
     forges_issues_sub_issues: answer(page(Type.Object({ ...issue, ...repository }))),
-    forges_issues_transfer: anything,
-    forges_issues_sub_issues_add: anything,
-    forges_issues_sub_issues_remove: anything,
+    forges_issues_transfer: writtenIssue,
+    forges_issues_sub_issues_add: writtenIssue,
+    forges_issues_sub_issues_remove: writtenIssue,
     forges_pull_requests_list: answer(page(Type.Object(pullRequest))),
     forges_pull_requests_search_global: answer(
       searchPage(Type.Object({ ...pullRequestHit, ...hitBody, ...repository }), resultLimit),
@@ -175,30 +223,30 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_pull_requests_checks: anyPage,
     forges_pull_requests_reviews: anyPage,
     forges_pull_requests_reviews_get: anything,
-    forges_pull_requests_reviews_dismiss: anything,
+    forges_pull_requests_reviews_dismiss: answer(review),
     forges_pull_requests_comments: anyPage,
     forges_pull_requests_comments_get: anything,
     forges_pull_requests_reactions: anyPage,
     forges_pull_requests_events: anyPage,
-    forges_pull_requests_comments_create: anything,
-    forges_pull_requests_comments_update: anything,
-    forges_pull_requests_comments_delete: anything,
-    forges_pull_requests_create: anything,
-    forges_pull_requests_update: anything,
-    forges_pull_requests_merge: anything,
+    forges_pull_requests_comments_create: answer(comment),
+    forges_pull_requests_comments_update: answer(comment),
+    forges_pull_requests_comments_delete: answer(deletion),
+    forges_pull_requests_create: writtenPullRequest,
+    forges_pull_requests_update: writtenPullRequest,
+    forges_pull_requests_merge: writtenPullRequest,
     forges_users_get: anything,
     forges_users_authenticated: anything,
-    forges_auth_reload: anything,
+    forges_auth_reload: answer(user),
     forges_threads_list: answer(page(thread)),
     forges_threads_get: answer(thread),
-    forges_threads_get_many: answer(eachOf(thread, { threadId: Type.String() })),
-    forges_threads_reply: anything,
-    forges_threads_comments_update: anything,
-    forges_threads_comments_delete: anything,
-    forges_threads_resolve: anything,
-    forges_threads_resolve_many: anything,
-    forges_threads_unresolve: anything,
-    forges_threads_unresolve_many: anything,
+    forges_threads_get_many: threads,
+    forges_threads_reply: answer(threadComment),
+    forges_threads_comments_update: answer(threadComment),
+    forges_threads_comments_delete: answer(deletion),
+    forges_threads_resolve: answer(thread),
+    forges_threads_resolve_many: threads,
+    forges_threads_unresolve: answer(thread),
+    forges_threads_unresolve_many: threads,
     forges_local_inspect: anything,
     forges_local_merge_verify: anything,
   };
