@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { Value } from "typebox/value";
 
 import forgesOmpExtension from "../extensions/omp/forges.ts";
+import { terminalRows } from "../extensions/omp/rows.ts";
 import forgesPiExtension from "../extensions/pi/forges.ts";
 import { ForgesError, NotFoundError, RateLimitError } from "../src/errors.ts";
 import { resetPinnedProviders } from "../src/tool-operations.ts";
@@ -2133,6 +2134,17 @@ describe("Forges OMP extension", () => {
       " ",
       ..."(failed)",
     ]);
+  });
+
+  it("counts wide Kana, keycaps and vertical forms as two cells", () => {
+    expect(terminalRows("123456789\u{1B000}").render(10)).toEqual(["123456789", "\u{1B000}"]);
+    expect(terminalRows("1234567891\uFE0F\u20E3").render(10)).toEqual([
+      "123456789",
+      "1\uFE0F\u20E3",
+    ]);
+    expect(terminalRows("  \uFE10\uFE10").render(4)).toEqual(["  \uFE10", "\uFE10"]);
+    expect(terminalRows("\u{1B000}").render(1)).toEqual(["…"]);
+    expect(terminalRows("1234567890").render(10)).toEqual(["1234567890"]);
   });
 
   it("keeps Pi and OMP parameter schemas aligned recursively", async () => {
