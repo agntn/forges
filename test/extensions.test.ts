@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
-import { extensionToolEffects, toolEffects } from "../extensions/shared/tool-effects.ts";
+import {
+  extensionToolEffects,
+  toolApproval,
+  toolEffects,
+} from "../extensions/shared/tool-effects.ts";
 import type {
   ExtensionAPI as OmpExtensionAPI,
   ExtensionContext as OmpExtensionContext,
@@ -286,6 +290,88 @@ function approvalPiContext(
   return { hasUI, ui: { confirm } } as unknown as PiExtensionContext;
 }
 
+/* Whole library shapes, since Pi checks a write's answer against its output schema. */
+const writtenIssue = {
+  id: "42",
+  number: 42,
+  title: "Bug",
+  body: "Details",
+  state: "open",
+  labels: ["bug"],
+  author: { login: "oritwoen" },
+  assignees: [{ login: "triager" }],
+  createdAt: "2026-08-18T00:00:00Z",
+  updatedAt: "2026-08-18T00:00:00Z",
+  url: "https://github.com/agntn/forges/issues/42",
+};
+const writtenPullRequest = {
+  ...writtenIssue,
+  id: "43",
+  number: 43,
+  title: "Add approval",
+  body: "Require confirmation before creation.",
+  labels: [],
+  assignees: [{ login: "reviewer" }],
+  createdAt: "2026-09-01T00:00:00Z",
+  updatedAt: "2026-09-01T00:00:00Z",
+  url: "https://github.com/agntn/forges/pull/43",
+  sourceBranch: "feat/pr-approval",
+  targetBranch: "main",
+  merged: false,
+  draft: true,
+  mergeCommitSha: "",
+  mergedAt: null,
+  mergedBy: null,
+  headSha: "abc123",
+  mergeable: null,
+  mergeStatus: "",
+};
+const writtenComment = {
+  id: "31",
+  body: "Fixed in #43.",
+  author: { login: "oritwoen" },
+  url: "https://github.com/agntn/forges/issues/42#issuecomment-31",
+  createdAt: "2026-08-18T00:00:00Z",
+  updatedAt: "2026-08-18T00:00:00Z",
+};
+const writtenRelease = {
+  id: "9",
+  tag: "v0.4.0",
+  name: "v0.4.0",
+  body: "Notes",
+  draft: false,
+  prerelease: false,
+  author: { login: "oritwoen" },
+  createdAt: "2026-08-18T00:00:00Z",
+  publishedAt: "2026-08-18T00:00:00Z",
+  url: "https://gitea.com/gitea/tea/releases/tag/v0.4.0",
+};
+const writtenReview = {
+  id: "77",
+  state: "approved",
+  body: "",
+  author: { login: "reviewer" },
+  revision: "abc123",
+  submittedAt: "2026-09-01T00:00:00Z",
+  url: "https://github.com/agntn/forges/pull/5#pullrequestreview-77",
+};
+const writtenUser = {
+  id: "1",
+  login: "aeitwoen",
+  name: "Aei",
+  email: "",
+  avatarUrl: "https://avatars.githubusercontent.com/u/1",
+  isAdmin: false,
+  bio: "",
+  company: "",
+  location: "",
+  website: "",
+  followers: 0,
+  following: 0,
+  createdAt: "2026-01-01T00:00:00Z",
+  url: "https://github.com/aeitwoen",
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   resetPinnedProviders();
@@ -321,34 +407,8 @@ beforeEach(() => {
   mocks.pullRequests.listFiles.mockResolvedValue({ items: [], hasNextPage: false });
   mocks.pullRequests.listChecks.mockResolvedValue({ items: [], hasNextPage: false });
   mocks.pullRequests.listReviews.mockResolvedValue({ items: [], hasNextPage: false });
-  mocks.issues.create.mockResolvedValue({
-    id: "42",
-    number: 42,
-    title: "Bug",
-    body: "Details",
-    state: "open",
-    labels: ["bug"],
-    author: { login: "oritwoen" },
-    assignees: [{ login: "triager" }],
-    createdAt: "2026-08-18T00:00:00Z",
-    updatedAt: "2026-08-18T00:00:00Z",
-  });
-  mocks.pullRequests.create.mockResolvedValue({
-    id: "43",
-    number: 43,
-    title: "Add approval",
-    body: "Require confirmation before creation.",
-    state: "open",
-    labels: [],
-    author: { login: "oritwoen" },
-    assignees: [{ login: "reviewer" }],
-    createdAt: "2026-09-01T00:00:00Z",
-    updatedAt: "2026-09-01T00:00:00Z",
-    sourceBranch: "feat/pr-approval",
-    targetBranch: "main",
-    merged: false,
-    draft: true,
-  });
+  mocks.issues.create.mockResolvedValue(writtenIssue);
+  mocks.pullRequests.create.mockResolvedValue(writtenPullRequest);
 });
 
 afterEach(() => {
@@ -423,6 +483,34 @@ describe("Forges Pi extension", () => {
         { number: 2, error: "Issue not found" },
       ],
     });
+  });
+
+  it("gives Pi codemode a typed result for every write", async () => {
+    const tools = await registerPiTools();
+    const writes = Object.keys(toolEffects).filter((name) => toolApproval(name) === "write");
+    const untyped = writes.filter((name) => {
+      const schema = requirePiTool(tools, name).outputSchema;
+      return schema === undefined || Value.Check(schema, { platform: "github", result: {} });
+    });
+
+    expect(writes).toContain("forges_issues_create");
+    expect(untyped).toEqual([]);
+  });
+
+  it("hands back a created issue whose shape slipped instead of asking for a retry", async () => {
+    mocks.issues.create.mockResolvedValue({ ...writtenIssue, url: undefined });
+    const tool = requirePiTool(await registerPiTools(), "forges_issues_create");
+
+    const call = tool.execute(
+      "test",
+      { repo: "agntn/forges", title: "Bug", body: "Details" },
+      undefined,
+      undefined,
+      approvalPiContext(vi.fn().mockResolvedValue(true)),
+    );
+
+    await expect(call).rejects.toThrow(/already ran, so don't retry it[\s\S]*"number":42/);
+    expect(mocks.issues.create).toHaveBeenCalledTimes(1);
   });
 
   it("renders Pi failures from the render context", async () => {
@@ -1161,7 +1249,7 @@ describe("Forges Pi extension", () => {
 
   it("updates a release after Pi approval, naming what stays unchanged", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    mocks.releases.update.mockResolvedValue({ tag: "v0.4.0", body: "edited", draft: false });
+    mocks.releases.update.mockResolvedValue({ ...writtenRelease, body: "edited" });
     const tool = requirePiTool(await registerPiTools(), "forges_releases_update");
 
     const result = await tool.execute(
@@ -1204,7 +1292,7 @@ describe("Forges Pi extension", () => {
 
   it("shows only what a pull-request update changes and writes after Pi approval", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    mocks.pullRequests.update.mockResolvedValue({ number: 5, assignees: [{ login: "reviewer" }] });
+    mocks.pullRequests.update.mockResolvedValue({ ...writtenPullRequest, number: 5 });
     mocks.users.authenticated.mockResolvedValue({ id: "2", login: "oritwoen" });
     const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_update");
 
@@ -1258,7 +1346,7 @@ describe("Forges Pi extension", () => {
 
   it("shows an issue update in the approval dialog before it goes out", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    mocks.issues.update.mockResolvedValue({ number: 174, assignees: [] });
+    mocks.issues.update.mockResolvedValue({ ...writtenIssue, number: 174, assignees: [] });
     const tool = requirePiTool(await registerPiTools(), "forges_issues_update");
 
     await tool.execute(
@@ -1385,7 +1473,7 @@ describe("Forges Pi extension", () => {
 
   it("shows the merge it asks about and merges after Pi approval", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    mocks.pullRequests.merge.mockResolvedValue({ number: 5, merged: true });
+    mocks.pullRequests.merge.mockResolvedValue({ ...writtenPullRequest, number: 5, merged: true });
     const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_merge");
 
     const result = await tool.execute(
@@ -1445,7 +1533,7 @@ describe("Forges Pi extension", () => {
 
   it("shows the review and message it dismisses and dismisses after Pi approval", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    mocks.pullRequests.dismissReview.mockResolvedValue({ id: "77", state: "dismissed" });
+    mocks.pullRequests.dismissReview.mockResolvedValue({ ...writtenReview, state: "dismissed" });
     const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_reviews_dismiss");
 
     const result = await tool.execute(
@@ -1477,7 +1565,7 @@ describe("Forges Pi extension", () => {
 
   it("names both repositories before Pi moves an issue", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    mocks.issues.transfer.mockResolvedValue({ number: 371 });
+    mocks.issues.transfer.mockResolvedValue({ ...writtenIssue, number: 371 });
     const tool = requirePiTool(await registerPiTools(), "forges_issues_transfer");
 
     const result = await tool.execute(
@@ -1504,7 +1592,7 @@ describe("Forges Pi extension", () => {
 
   it("names a nested GitLab target the way the write resolves it", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    mocks.issues.transfer.mockResolvedValue({ number: 4 });
+    mocks.issues.transfer.mockResolvedValue({ ...writtenIssue, number: 4 });
     const tool = requirePiTool(await registerPiTools(), "forges_issues_transfer");
 
     await tool.execute(
@@ -1557,8 +1645,12 @@ describe("Forges Pi extension", () => {
   });
 
   it("posts issue and pull-request comments to the discussion the tool names", async () => {
-    mocks.issues.createComment.mockResolvedValue({ id: "31", body: "Fixed in #43." });
-    mocks.pullRequests.createComment.mockResolvedValue({ id: "32", body: "Rebased." });
+    mocks.issues.createComment.mockResolvedValue(writtenComment);
+    mocks.pullRequests.createComment.mockResolvedValue({
+      ...writtenComment,
+      id: "32",
+      body: "Rebased.",
+    });
     const tools = await registerPiTools();
 
     const issue = await requirePiTool(tools, "forges_issues_comments_create").execute(
@@ -1593,7 +1685,7 @@ describe("Forges Pi extension", () => {
 
   it("shows the new comment body and edits it after Pi approval", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
-    mocks.issues.updateComment.mockResolvedValue({ id: "31", body: "Fixed in #44." });
+    mocks.issues.updateComment.mockResolvedValue({ ...writtenComment, body: "Fixed in #44." });
     const tool = requirePiTool(await registerPiTools(), "forges_issues_comments_update");
 
     const result = await tool.execute(
@@ -1859,8 +1951,7 @@ describe("Forges Pi extension", () => {
   });
 
   it("reloads authentication through the shared operation", async () => {
-    const user = { id: "1", login: "aeitwoen" };
-    mocks.users.authenticated.mockResolvedValue(user);
+    mocks.users.authenticated.mockResolvedValue(writtenUser);
     const tools = await registerPiTools();
 
     await requirePiTool(tools, "forges_users_authenticated").execute(
@@ -1879,7 +1970,7 @@ describe("Forges Pi extension", () => {
     );
 
     expect(mocks.createProvider).toHaveBeenCalledTimes(2);
-    expect(result.details.result).toEqual(user);
+    expect(result.details.result).toEqual(writtenUser);
   });
 
   it.each([
