@@ -135,6 +135,7 @@ const toolNames = [
   "forges_issues_search_global",
   "forges_issues_search",
   "forges_issues_get",
+  "forges_issues_get_many",
   "forges_issues_comments",
   "forges_issues_comments_get",
   "forges_issues_reactions",
@@ -153,6 +154,7 @@ const toolNames = [
   "forges_pull_requests_search_global",
   "forges_pull_requests_search",
   "forges_pull_requests_get",
+  "forges_pull_requests_get_many",
   "forges_pull_requests_files",
   "forges_pull_requests_checks",
   "forges_pull_requests_reviews",
@@ -173,11 +175,14 @@ const toolNames = [
   "forges_auth_reload",
   "forges_threads_list",
   "forges_threads_get",
+  "forges_threads_get_many",
   "forges_threads_reply",
   "forges_threads_comments_update",
   "forges_threads_comments_delete",
   "forges_threads_resolve",
+  "forges_threads_resolve_many",
   "forges_threads_unresolve",
+  "forges_threads_unresolve_many",
   "forges_local_inspect",
   "forges_local_merge_verify",
 ];
@@ -205,7 +210,9 @@ const writingTools = new Set([
   "forges_threads_comments_update",
   "forges_threads_comments_delete",
   "forges_threads_resolve",
+  "forges_threads_resolve_many",
   "forges_threads_unresolve",
+  "forges_threads_unresolve_many",
 ]);
 
 const repository = {

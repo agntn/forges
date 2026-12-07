@@ -164,24 +164,20 @@ export function forgesToolSchemas() {
     }),
   );
   const threadId = Type.String({ description: "Review thread id", minLength: 1 });
-  /** One key, or a list of them. */
-  function oneOrBatch<T extends TSchema>(items: readonly T[], description: string) {
-    return Type.Union(
-      [...items, Type.Array(Type.Union([...items]), { minItems: 1, maxItems: MAX_BATCH_ITEMS })],
-      { description },
-    );
-  }
-  const issueNumbers = oneOrBatch(
-    issueNumberBranches,
-    `Issue number, or on Gitee its key such as I8ZQ2A; a list of up to ${MAX_BATCH_ITEMS} reads them all in one call`,
+  /** The key list of a `_many` tool, capped before any request. */
+  const keyList = <T extends TSchema>(item: T, description: string) =>
+    Type.Array(item, { minItems: 1, maxItems: MAX_BATCH_ITEMS, description });
+  const issueNumbers = keyList(
+    issueNumber,
+    `Up to ${MAX_BATCH_ITEMS} issue numbers, or Gitee keys such as I8ZQ2A`,
   );
-  const pullRequestNumbers = oneOrBatch(
-    [Type.Integer({ minimum: 1 })],
-    `Pull request number; a list of up to ${MAX_BATCH_ITEMS} reads them all in one call`,
+  const pullRequestNumbers = keyList(
+    Type.Integer({ minimum: 1 }),
+    `Up to ${MAX_BATCH_ITEMS} pull request numbers`,
   );
-  const threadIds = oneOrBatch(
-    [Type.String({ minLength: 1 })],
-    `Review thread id; a list of up to ${MAX_BATCH_ITEMS} handles them all in one call`,
+  const threadIds = keyList(
+    Type.String({ minLength: 1 }),
+    `Up to ${MAX_BATCH_ITEMS} review thread ids`,
   );
   const commentId = Type.String({ description: "Discussion comment id", minLength: 1 });
   const assignees = Type.Optional(
@@ -572,7 +568,22 @@ export function forgesToolSchemas() {
     }),
   );
   const bodyWindow = { offset: bodyOffset, maxChars: maxChars("body"), bodyHash };
-  const issueParameters = closed({ platform, owner, repo, number: issueNumbers, ...bodyWindow });
+  /** A list shares one body ceiling, so continuing a long body stays with the single tool. */
+  const sharedMaxChars = Type.Optional(
+    Type.Integer({
+      description: `Maximum body UTF-16 code units for each item; defaults to ${DEFAULT_WINDOW_CHARS}, and all the bodies share ${MAX_WINDOW_CHARS}`,
+      minimum: 1,
+      maximum: MAX_WINDOW_CHARS,
+    }),
+  );
+  const issueParameters = closed({ platform, owner, repo, number: issueNumber, ...bodyWindow });
+  const issuesParameters = closed({
+    platform,
+    owner,
+    repo,
+    numbers: issueNumbers,
+    maxChars: sharedMaxChars,
+  });
   const closingIssues = Type.Optional(
     Type.Boolean({
       description:
@@ -583,8 +594,16 @@ export function forgesToolSchemas() {
     platform,
     owner,
     repo,
-    number: pullRequestNumbers,
+    number,
     ...bodyWindow,
+    closingIssues,
+  });
+  const pullRequestsParameters = closed({
+    platform,
+    owner,
+    repo,
+    numbers: pullRequestNumbers,
+    maxChars: sharedMaxChars,
     closingIssues,
   });
   const listCommentsParameters = closed({ platform, owner, repo, number, cursor, perPage });
@@ -1013,22 +1032,10 @@ export function forgesToolSchemas() {
     perPage,
     state: threadState,
   });
-  const threadParameters = closed({ platform, owner, repo, number, threadId: threadIds });
-  const threadStateParameters = closed({
-    platform,
-    owner,
-    repo,
-    number,
-    threadId: threadIds,
-    account,
-  });
-  /** `runCli` reads a list field as JSON, so commands take one plain key. */
-  const commandParameters = {
-    issue: closed({ platform, owner, repo, number: issueNumber, ...bodyWindow }),
-    pullRequest: closed({ platform, owner, repo, number, ...bodyWindow, closingIssues }),
-    thread: closed({ platform, owner, repo, number, threadId }),
-    threadState: closed({ platform, owner, repo, number, threadId, account }),
-  };
+  const threadParameters = closed({ platform, owner, repo, number, threadId });
+  const threadsParameters = closed({ platform, owner, repo, number, threadIds });
+  const threadStateParameters = closed({ platform, owner, repo, number, threadId, account });
+  const threadsStateParameters = closed({ platform, owner, repo, number, threadIds, account });
   const replyThreadParameters = closed({
     platform,
     owner,
@@ -1157,6 +1164,7 @@ export function forgesToolSchemas() {
     listRepositoryItemsParameters,
     searchRepositoryItemsParameters,
     issueParameters,
+    issuesParameters,
     listIssueCommentsParameters,
     issueCommentParameters,
     listIssueEventsParameters,
@@ -1164,6 +1172,7 @@ export function forgesToolSchemas() {
     updateIssueCommentParameters,
     deleteIssueCommentParameters,
     pullRequestParameters,
+    pullRequestsParameters,
     listCommentsParameters,
     listPullRequestFilesParameters,
     listPullRequestChecksParameters,
@@ -1192,8 +1201,9 @@ export function forgesToolSchemas() {
     authenticatedUserParameters,
     listThreadsParameters,
     threadParameters,
+    threadsParameters,
     threadStateParameters,
-    commandParameters,
+    threadsStateParameters,
     replyThreadParameters,
     updateThreadCommentParameters,
     deleteThreadCommentParameters,

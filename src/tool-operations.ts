@@ -831,16 +831,25 @@ export interface ListPullRequestChecksParams extends ListCommentsParams {
   headSha?: string;
 }
 
-/** One key, or a batch of them. */
-export type OneOrBatch<T> = T | readonly T[];
+export interface GetIssueParams extends GetRepositoryItemParams, ItemBodyOptions {}
 
-export interface GetIssueParams extends RepositoryParams, ItemBodyOptions {
-  number: OneOrBatch<IssueRef["number"]>;
+export interface GetIssuesParams extends RepositoryParams {
+  numbers: readonly IssueNumber[];
+  /** Per body, inside one shared ceiling. */
+  maxChars?: number;
 }
 
 export interface GetPullRequestParams extends RepositoryParams, ItemBodyOptions {
-  number: OneOrBatch<number>;
+  number: number;
   /** Also list the issues the pull request closes on merge. */
+  closingIssues?: boolean;
+}
+
+export interface GetPullRequestsParams extends RepositoryParams {
+  numbers: readonly number[];
+  /** Per body, inside one shared ceiling. */
+  maxChars?: number;
+  /** Also list the issues each pull request closes on merge. */
   closingIssues?: boolean;
 }
 
@@ -1637,32 +1646,38 @@ export async function searchIssues(
 
 export async function getIssue(
   args: GetIssueParams,
-): Promise<
-  ForgesToolResult<ItemBodySlice<Issue> | BatchItem<"number", IssueNumber, ItemBodySlice<Issue>>[]>
-> {
+): Promise<ForgesToolResult<ItemBodySlice<Issue>>> {
   const params = repositoryTarget(args);
-  const { platform, number } = params;
-  if (Array.isArray(number)) assertBatch({ name: "number", keys: number, platform });
-  const window = bodyBatchWindow(params, number);
+  const window = { offset: params.offset, maxChars: params.maxChars, bodyHash: params.bodyHash };
+  const about = itemBody("Issue body", params.platform);
+  assertItemBodyOptions(window, about);
+  const provider = await readProvider(params.platform);
+  const issue = await provider.issues.get(issueOf(params));
+  return result(sliceItemBody(issue, { ...window, about }), { platform: params.platform });
+}
+
+export async function getIssues(
+  args: GetIssuesParams,
+): Promise<ForgesToolResult<BatchItem<"number", IssueNumber, ItemBodySlice<Issue>>[]>> {
+  const params = repositoryTarget(args);
+  const { platform, numbers } = params;
+  assertBatch({ name: "numbers", keys: numbers, platform });
+  const window = { maxChars: sharedMaxChars(params.maxChars, { count: numbers.length, platform }) };
   const about = itemBody("Issue body", platform);
   assertItemBodyOptions(window, about);
   const provider = await readProvider(platform);
-  const read = async (key: IssueNumber) =>
-    sliceItemBody(await provider.issues.get(issueOf({ ...params, number: key })), {
-      ...window,
-      about,
-    });
-  if (!Array.isArray(number)) return result(await read(number as IssueNumber), { platform });
-  return result(await eachItem({ name: "number", keys: number }, read), { platform });
+  const read = async (number: IssueNumber) =>
+    sliceItemBody(await provider.issues.get(issueOf({ ...params, number })), { ...window, about });
+  return result(await eachItem({ name: "number", keys: numbers }, read), { platform });
 }
 
-/** An empty or oversized batch is a 400 before any request. */
+/** An empty or oversized list is a 400 before any request. */
 function assertBatch(
   batch: Readonly<{ name: string; keys: readonly unknown[]; platform: ForgesPlatform }>,
 ): void {
   const { name, keys, platform } = batch;
   if (keys.length === 0 || keys.length > MAX_BATCH_ITEMS) {
-    throw new ForgesError(`${name} takes one value or a list of 1 to ${MAX_BATCH_ITEMS}`, {
+    throw new ForgesError(`${name} takes a list of 1 to ${MAX_BATCH_ITEMS}`, {
       status: 400,
       platform,
     });
@@ -1698,27 +1713,20 @@ async function settleInTurn<Key, T>(
   return settled;
 }
 
-/** A batch splits the body ceiling instead of multiplying it. */
-function bodyBatchWindow(
-  params: Readonly<ItemBodyOptions & { platform: ForgesPlatform }>,
-  number: unknown,
-): ItemBodyOptions {
-  const { offset, maxChars, bodyHash, platform } = params;
-  if (!Array.isArray(number)) return { offset, maxChars, bodyHash };
-  if ((offset ?? 0) > 0 || bodyHash !== undefined) {
-    throw new ForgesError(
-      "offset and bodyHash continue one body, so pass the single number they came with",
-      { status: 400, platform },
-    );
-  }
-  const share = Math.floor(MAX_WINDOW_CHARS / Math.max(number.length, 1));
+/** A list splits the body ceiling instead of multiplying it. */
+function sharedMaxChars(
+  maxChars: number | undefined,
+  list: Readonly<{ count: number; platform: ForgesPlatform }>,
+): number {
+  const { count, platform } = list;
+  const share = Math.floor(MAX_WINDOW_CHARS / count);
   if (maxChars !== undefined && maxChars > share) {
     throw new ForgesError(
-      `A batch of ${number.length} bodies holds ${MAX_WINDOW_CHARS} characters in all, so maxChars is at most ${share}`,
+      `${count} bodies hold ${MAX_WINDOW_CHARS} characters in all, so maxChars is at most ${share}`,
       { status: 400, platform },
     );
   }
-  return { offset, maxChars: maxChars ?? Math.min(DEFAULT_WINDOW_CHARS, share), bodyHash };
+  return maxChars ?? Math.min(DEFAULT_WINDOW_CHARS, share);
 }
 
 function commentListOptions(params: ListCommentsParams): ListCommentOptions {
@@ -2089,26 +2097,35 @@ export async function searchPullRequests(
 
 export async function getPullRequest(
   args: GetPullRequestParams,
-): Promise<
-  ForgesToolResult<
-    ItemBodySlice<PullRequest> | BatchItem<"number", number, ItemBodySlice<PullRequest>>[]
-  >
-> {
+): Promise<ForgesToolResult<ItemBodySlice<PullRequest>>> {
   const params = repositoryTarget(args);
-  const { platform, number } = params;
-  if (Array.isArray(number)) assertBatch({ name: "number", keys: number, platform });
-  const window = bodyBatchWindow(params, number);
+  const window = { offset: params.offset, maxChars: params.maxChars, bodyHash: params.bodyHash };
+  const about = itemBody("Pull request body", params.platform);
+  assertItemBodyOptions(window, about);
+  const provider = await readProvider(params.platform);
+  const pullRequest = await provider.pullRequests.get(issueOf(params), {
+    closingIssues: params.closingIssues,
+  });
+  return result(sliceItemBody(pullRequest, { ...window, about }), { platform: params.platform });
+}
+
+export async function getPullRequests(
+  args: GetPullRequestsParams,
+): Promise<ForgesToolResult<BatchItem<"number", number, ItemBodySlice<PullRequest>>[]>> {
+  const params = repositoryTarget(args);
+  const { platform, numbers, closingIssues } = params;
+  assertBatch({ name: "numbers", keys: numbers, platform });
+  const window = { maxChars: sharedMaxChars(params.maxChars, { count: numbers.length, platform }) };
   const about = itemBody("Pull request body", platform);
   assertItemBodyOptions(window, about);
   const provider = await readProvider(platform);
-  const read = async (key: number) => {
-    const pullRequest = await provider.pullRequests.get(issueOf({ ...params, number: key }), {
-      closingIssues: params.closingIssues,
+  const read = async (number: number) => {
+    const pullRequest = await provider.pullRequests.get(issueOf({ ...params, number }), {
+      closingIssues,
     });
     return sliceItemBody(pullRequest, { ...window, about });
   };
-  if (!Array.isArray(number)) return result(await read(number as number), { platform });
-  return result(await eachItem({ name: "number", keys: number }, read), { platform });
+  return result(await eachItem({ name: "number", keys: numbers }, read), { platform });
 }
 
 /** A filtered read walks every page itself, so the biggest page costs the fewest requests. */
@@ -2416,19 +2433,23 @@ export interface ListThreadsParams extends RepositoryParams {
 
 export interface GetThreadParams extends RepositoryParams {
   number: number;
-  threadId: OneOrBatch<string>;
+  threadId: string;
+}
+
+export interface GetThreadsParams extends RepositoryParams {
+  number: number;
+  threadIds: readonly string[];
 }
 
 export type ThreadStateParams = GetThreadParams & AccountParams;
 
-/** Replies, edits and deletes name one thread. */
-type OneThreadParams = Omit<ThreadStateParams, "threadId"> & { threadId: string };
+export type ThreadsStateParams = GetThreadsParams & AccountParams;
 
-export type ReplyThreadParams = OneThreadParams & ReplyThreadInput;
+export type ReplyThreadParams = ThreadStateParams & ReplyThreadInput;
 
 export type UpdateThreadCommentParams = ReplyThreadParams & { commentId: string };
 
-export type DeleteThreadCommentParams = OneThreadParams & { commentId: string };
+export type DeleteThreadCommentParams = ThreadStateParams & { commentId: string };
 
 function summarizeThreadPage(page: PageResult<Thread>): PageResult<Thread> {
   return {
@@ -2463,18 +2484,22 @@ export async function listThreads(
   });
 }
 
-export async function getThread(
-  args: GetThreadParams,
-): Promise<ForgesToolResult<Thread | BatchItem<"threadId", string, Thread>[]>> {
+export async function getThread(args: GetThreadParams): Promise<ForgesToolResult<Thread>> {
   const params = repositoryTarget(args);
-  const { platform, threadId } = params;
-  if (Array.isArray(threadId)) assertBatch({ name: "threadId", keys: threadId, platform });
+  const provider = await readProvider(params.platform);
+  const thread = await provider.threads.get(issueOf(params), { threadId: params.threadId });
+  return result(thread, { platform: params.platform });
+}
+
+export async function getThreads(
+  args: GetThreadsParams,
+): Promise<ForgesToolResult<BatchItem<"threadId", string, Thread>[]>> {
+  const params = repositoryTarget(args);
+  const { platform, threadIds } = params;
+  assertBatch({ name: "threadIds", keys: threadIds, platform });
   const provider = await readProvider(platform);
-  const read = (id: string) => provider.threads.get(issueOf(params), { threadId: id });
-  if (!Array.isArray(threadId)) return result(await read(threadId as string), { platform });
-  return result(await eachItem({ name: "threadId", keys: threadId }, read), {
-    platform,
-  });
+  const read = (threadId: string) => provider.threads.get(issueOf(params), { threadId });
+  return result(await eachItem({ name: "threadId", keys: threadIds }, read), { platform });
 }
 
 export async function replyToThread(
@@ -2525,24 +2550,35 @@ function threadStateText({ comments, ...thread }: Thread): ThreadStateRow {
   return { ...thread, commentCount: comments.length };
 }
 
-type ThreadStateAnswer = ForgesToolResult<Thread | BatchItem<"threadId", string, Thread>[]>;
+type ThreadChange = "resolve" | "unresolve";
 
-/** Resolve or reopen one thread or a batch under one credential. */
 async function setThreadState(
   args: ThreadStateParams,
-  change: "resolve" | "unresolve",
-): Promise<ThreadStateAnswer> {
+  change: ThreadChange,
+): Promise<ForgesToolResult<Thread>> {
   const params = repositoryTarget(args);
   const { platform, threadId } = params;
-  if (Array.isArray(threadId)) assertBatch({ name: "threadId", keys: threadId, platform });
   return withCredentialOperation(platform, async () => {
     const provider = await authenticatedProvider(platform, params.account);
-    const write = (id: string) => provider.threads[change](issueOf(params), { threadId: id });
-    if (!Array.isArray(threadId)) {
-      const thread = await write(threadId as string);
-      return result(thread, { platform, modelValue: threadStateText(thread) });
-    }
-    const items = await eachItem({ name: "threadId", keys: threadId, serial: true }, write);
+    const thread = await provider.threads[change](issueOf(params), { threadId });
+    return result(thread, { platform, modelValue: threadStateText(thread) });
+  });
+}
+
+type ThreadsStateAnswer = ForgesToolResult<BatchItem<"threadId", string, Thread>[]>;
+
+/** Resolve or reopen a list of threads under one credential, one write at a time. */
+async function setThreadsState(
+  args: ThreadsStateParams,
+  change: ThreadChange,
+): Promise<ThreadsStateAnswer> {
+  const params = repositoryTarget(args);
+  const { platform, threadIds } = params;
+  assertBatch({ name: "threadIds", keys: threadIds, platform });
+  return withCredentialOperation(platform, async () => {
+    const provider = await authenticatedProvider(platform, params.account);
+    const write = (threadId: string) => provider.threads[change](issueOf(params), { threadId });
+    const items = await eachItem({ name: "threadId", keys: threadIds, serial: true }, write);
     const modelValue = items.map((item) =>
       "result" in item ? { threadId: item.threadId, result: threadStateText(item.result) } : item,
     );
@@ -2550,12 +2586,20 @@ async function setThreadState(
   });
 }
 
-export async function resolveThread(args: ThreadStateParams): Promise<ThreadStateAnswer> {
+export async function resolveThread(args: ThreadStateParams): Promise<ForgesToolResult<Thread>> {
   return setThreadState(args, "resolve");
 }
 
-export async function unresolveThread(args: ThreadStateParams): Promise<ThreadStateAnswer> {
+export async function unresolveThread(args: ThreadStateParams): Promise<ForgesToolResult<Thread>> {
   return setThreadState(args, "unresolve");
+}
+
+export async function resolveThreads(args: ThreadsStateParams): Promise<ThreadsStateAnswer> {
+  return setThreadsState(args, "resolve");
+}
+
+export async function unresolveThreads(args: ThreadsStateParams): Promise<ThreadsStateAnswer> {
+  return setThreadsState(args, "unresolve");
 }
 
 /** Concurrent calls share one import: uncached jiti hands an overlapping one an empty namespace. */
