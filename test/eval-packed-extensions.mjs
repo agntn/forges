@@ -56,16 +56,6 @@ const gitHubProvider = declares("GitHubProvider");
 const otherProviders = declares("GitLabProvider", "GiteaProvider");
 const environmentKeys = ["FORGES_GITHUB_BASE_URL", "GH_TOKEN", "GITHUB_TOKEN"];
 const originalEnvironment = environmentKeys.map((key) => [key, process.env[key]]);
-class PackedText {
-  constructor(text) {
-    this.text = text;
-  }
-
-  render() {
-    return this.text.split("\n");
-  }
-}
-
 const expectedToolNames = [
   "forges_repos_list",
   "forges_repos_get",
@@ -780,7 +770,7 @@ try {
   ]);
   await Promise.all([
     cp(join(root, "extensions/pi/forges.ts"), join(piExtensionDirectory, "forges.ts")),
-    cp(join(root, "extensions/omp/forges.ts"), join(ompExtensionDirectory, "forges.ts")),
+    cp(join(root, "extensions/omp"), ompExtensionDirectory, { recursive: true }),
   ]);
 
   await assertNoTypebox(packageRoot);
@@ -788,7 +778,6 @@ try {
   /* The adapter hands OMP the wire schema through `Type.Unsafe`; the host keeps it as it came. */
   const ompApi = {
     typebox: { Type: { Unsafe: (schema) => schema } },
-    pi: { Text: PackedText },
     setLabel() {},
   };
   const [piTools, ompTools] = await Promise.all([

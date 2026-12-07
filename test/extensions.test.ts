@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 
 import { extensionToolEffects, toolEffects } from "../extensions/shared/tool-effects.ts";
 import type {
@@ -18,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { Value } from "typebox/value";
 
 import forgesOmpExtension from "../extensions/omp/forges.ts";
+import { terminalRows } from "../extensions/omp/rows.ts";
 import forgesPiExtension from "../extensions/pi/forges.ts";
 import { ForgesError, NotFoundError, RateLimitError } from "../src/errors.ts";
 import { resetPinnedProviders } from "../src/tool-operations.ts";
@@ -222,15 +224,8 @@ async function registerOmpTools(): Promise<{
     },
     /* The adapter hands OMP the wire schema through `Type.Unsafe`; the host keeps it as it came. */
     typebox: { Type: { Unsafe: (schema: unknown) => schema } },
-    pi: {
-      Text: class {
-        readonly text: string;
-
-        constructor(text: string) {
-          this.text = text;
-        }
-      },
-    },
+    /* OMP 19 injects no `Text` here. */
+    pi: {},
     setLabel(value: string) {
       label = value;
     },
@@ -265,6 +260,20 @@ function renderedText(component: unknown): string {
   const text = Reflect.get(component, "text");
   if (typeof text !== "string") throw new Error("Renderer returned invalid text");
   return text;
+}
+
+/* The rows an OMP component draws at one width. */
+function renderedRows(component: unknown, width: number): readonly string[] {
+  if (typeof component !== "object" || component === null || !("render" in component)) {
+    throw new Error("Renderer did not return rows");
+  }
+  const render: unknown = Reflect.get(component, "render");
+  if (typeof render !== "function") throw new Error("Renderer returned invalid rows");
+  const rows: unknown = Reflect.apply(render, component, [width]);
+  if (!Array.isArray(rows) || !rows.every((row) => typeof row === "string")) {
+    throw new Error("Renderer returned invalid rows");
+  }
+  return rows;
 }
 
 const unusedPiContext = {} as PiExtensionContext;
@@ -2081,10 +2090,65 @@ describe("Forges OMP extension", () => {
       theme,
     ]);
 
-    expect(renderedText(call)).toBe(
+    expect(renderedRows(call, 120)).toEqual([
       "⠹ ◌ Reply to Review Thread PRRT_1 (write) agntn/forges#42 · platform github",
-    );
-    expect(renderedText(result)).toBe("✗ Thread not found (failed)");
+    ]);
+    expect(renderedRows(result, 120)).toEqual(["✗ Thread not found (failed)"]);
+  });
+
+  it("wraps OMP rows to the width the host asks for", async () => {
+    const tool = requireOmpTool((await registerOmpTools()).tools, "forges_issues_get");
+    if (!tool.renderCall || !tool.renderResult) throw new Error("Missing OMP renderers");
+    const theme = { fg: (_color: string, text: string) => `\u001B[31m${text}\u001B[39m` };
+    const call = Reflect.apply(tool.renderCall, tool, [
+      { platform: "github", owner: "agntn", repo: "forges", number: 42 },
+      { isPartial: false },
+      theme,
+    ]);
+    const result = Reflect.apply(tool.renderResult, tool, [
+      { content: [{ type: "text", text: "漢字漢字漢字" }], details: {}, isError: true },
+      { expanded: false, isPartial: false },
+      theme,
+    ]);
+
+    const callRows = renderedRows(call, 12);
+    expect(callRows.map((row) => stripVTControlCharacters(row))).toEqual([
+      "✓ ◈ Get Issu",
+      "e agntn/forg",
+      "es#42 platfo",
+      "rm github",
+    ]);
+    expect(callRows.slice(0, -1).every((row) => row.endsWith("\u001B[0m"))).toBe(true);
+    expect(callRows.slice(1).every((row) => row.startsWith("\u001B[31m"))).toBe(true);
+    expect(renderedRows(result, 5).map((row) => stripVTControlCharacters(row))).toEqual([
+      "✗ 漢",
+      "字漢",
+      "字漢",
+      "字 (f",
+      "ailed",
+      ")",
+    ]);
+    expect(renderedRows(result, 1).map((row) => stripVTControlCharacters(row))).toEqual([
+      ..."✗ ",
+      ..."…".repeat(6),
+      " ",
+      ..."(failed)",
+    ]);
+  });
+
+  it("measures OMP row cells the way Bun.stringWidth does", () => {
+    expect(terminalRows("123456789\u{1B000}").render(10)).toEqual(["123456789", "\u{1B000}"]);
+    expect(terminalRows("1234567891\uFE0F\u20E3").render(10)).toEqual([
+      "123456789",
+      "1\uFE0F\u20E3",
+    ]);
+    expect(terminalRows("  \uFE10\uFE10").render(4)).toEqual(["  \uFE10", "\uFE10"]);
+    expect(terminalRows("\u{1B000}").render(1)).toEqual(["…"]);
+    expect(terminalRows("1234567890").render(10)).toEqual(["1234567890"]);
+    expect(terminalRows("ab\u{1F1FA}\u{1F1F8}").render(4)).toEqual(["ab\u{1F1FA}\u{1F1F8}"]);
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+    expect(terminalRows(`${family}ab`).render(4)).toEqual([`${family}ab`]);
+    expect(terminalRows("\u2197\u2699ab").render(4)).toEqual(["\u2197\u2699ab"]);
   });
 
   it("keeps Pi and OMP parameter schemas aligned recursively", async () => {
