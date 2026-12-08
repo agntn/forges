@@ -269,33 +269,40 @@ describe("forges MCP server", () => {
   it("keeps documentation tool counts aligned with discovery", async () => {
     const client = await connectTestClient();
     const { tools } = await client.listTools();
+    const cliCount = tools.filter((tool) => !tool.name.endsWith("_many")).length;
     const pages = [
       {
         path: "../README.md",
         claims: [
           /Every forge, ten resources, (\d+) agent tools\./,
-          /\*\*(\d+) tools, five surfaces\.\*\*/,
+          /\*\*(\d+) shared agent tools\.\*\*/,
           /MCP, Pi, OMP and the AI SDK all hit the same (\d+) tools\./,
           /One import, all (\d+) tools,/,
         ],
+        cliClaim: /The CLI exposes (\d+) tool commands,/,
       },
       {
         path: "../docs/content/1.guide/01.index.md",
         claims: [
-          /\[Agents\]\(\/guide\/agents\): (\d+) tools over MCP, Pi, OMP, the CLI and the AI SDK\./,
+          /\[Agents\]\(\/guide\/agents\): (\d+) shared tools over MCP, Pi, OMP and the AI SDK;/,
         ],
+        cliClaim: /; (\d+) tool commands in the CLI\./,
       },
       {
         path: "../docs/content/1.guide/10.agents.md",
         claims: [
-          /description: The same (\d+) tools over MCP/,
-          /^## (\d+) tools, five surfaces$/m,
+          /description: The (\d+) shared agent tools,/,
+          /^## (\d+) shared agent tools$/m,
           /gives your model all (\d+) tools,/,
         ],
+        cliClaim: /The CLI reuses the same definitions for its (\d+) tool commands\./,
       },
     ];
-    for (const { path, claims } of pages) {
+    for (const { path, claims, cliClaim } of pages) {
       const source = await readFile(new URL(path, import.meta.url), "utf8");
+      const cliMatch = source.match(cliClaim);
+      expect(cliMatch, `${path}: ${cliClaim}`).not.toBeNull();
+      expect(Number(cliMatch?.[1]), `${path}: ${cliClaim}`).toBe(cliCount);
       for (const variant of [source, source.replaceAll("Seven tools write", "7 tools write")]) {
         for (const claim of claims) {
           const match = variant.match(claim);
