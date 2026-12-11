@@ -9,6 +9,23 @@ import type {
   RepositoryTreeEntry,
 } from "./types.ts";
 
+/** A search needs the decoded file once, not another download per slice. */
+const wholeFile = Symbol("wholeFile");
+
+export function searchReadOptions(path: string, ref: string) {
+  let resolved: string | undefined;
+  return {
+    request: {
+      path,
+      ref,
+      [wholeFile]: (sha: string) => {
+        resolved = sha;
+      },
+    },
+    resolvedSha: () => resolved,
+  };
+}
+
 /** Largest file a read decodes. GitHub's contents API stops returning content above it. */
 export const MAX_FILE_BYTES = 1_048_576;
 
@@ -52,9 +69,10 @@ export function isCommitSha(ref: string | undefined): ref is string {
 
 /** A moving branch must not splice two versions of one file into a read. */
 export function assertContinuationRef(
-  options: RepositoryContentsOptions | undefined,
+  options: (RepositoryContentsOptions & { [wholeFile]?: (sha: string) => void }) | undefined,
   sha: string,
 ): void {
+  options?.[wholeFile]?.(sha);
   if ((options?.offset ?? 0) > 0 && options?.ref !== sha) {
     throw new ForgesError("Continue file reads with the resolved SHA from the first slice", {
       status: 409,
@@ -154,6 +172,7 @@ export function buildRepositoryFileFromBytes(
   const window = assertRepositoryContentsOptions(options);
   assertFileSize(path, bytes.length);
   const text = decodeText(bytes);
+  if (wholeFile in options) window.maxChars = MAX_FILE_BYTES;
   const { end, nextOffset, truncated } = textWindowEnd(window, {
     length: text?.length ?? 0,
     pastEnd: "File offset is past the end of the file",

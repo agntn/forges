@@ -113,6 +113,7 @@ import type {
   ReplyThreadInput,
   Repository,
   RepositoryContents,
+  RepositoryFileSearch,
   RepositoryTreePage,
   RepositoryContentsOptions,
   SearchPageResult,
@@ -720,7 +721,7 @@ export interface GetCommitParams extends RepositoryParams {
 }
 
 export type ReadRepositoryContentsParams = RepositoryParams &
-  RepositoryContentsOptions & { path: string };
+  RepositoryContentsOptions & { path: string; query?: string; context?: number };
 
 export type ListRepositoryTreeParams = RepositoryParams & ListRepositoryTreeOptions;
 
@@ -1408,9 +1409,27 @@ export async function compareCommits(
 
 export async function readRepositoryContents(
   args: ReadRepositoryContentsParams,
-): Promise<ForgesToolResult<RepositoryContents>> {
+): Promise<ForgesToolResult<RepositoryContents | RepositoryFileSearch>> {
   const params = repositoryTarget(args);
   const provider = await readProvider(params.platform);
+  if (params.query !== undefined) {
+    if (!params.ref || params.maxChars !== undefined) {
+      throw new ForgesError("File search needs ref and uses context instead of maxChars", {
+        status: 400,
+      });
+    }
+    const search = await provider.repos.searchFile(repoOf(params), {
+      path: params.path,
+      ref: params.ref,
+      query: params.query,
+      context: params.context,
+      offset: params.offset,
+    });
+    return result(search, { platform: params.platform });
+  }
+  if (params.context !== undefined) {
+    throw new ForgesError("File context needs a search query", { status: 400 });
+  }
   const contents = await provider.repos.readContents(repoOf(params), {
     path: params.path,
     ref: params.ref,

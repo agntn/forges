@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { NotFoundError, RateLimitError } from "../src/errors.ts";
 import { createMcpServer } from "../src/mcp.ts";
+import type { RepositoryFileSearch } from "../src/types.ts";
 import { hashReleaseNotes } from "../src/release-notes.ts";
 import { hashBody } from "../src/body-window.ts";
 import { forgesTools } from "../src/tools.ts";
@@ -27,6 +28,7 @@ const mocks = vi.hoisted(() => {
     list: vi.fn(),
     get: vi.fn(),
     readContents: vi.fn(),
+    searchFile: vi.fn(),
     listTags: vi.fn(),
     listTree: vi.fn(),
     listLabels: vi.fn(),
@@ -1098,6 +1100,29 @@ describe("forges MCP server", () => {
       { sha: commit.sha },
     );
     expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: commit });
+  });
+
+  it("searches a tag with a full 256-character Unicode query", async () => {
+    const query = "𐐀".repeat(256);
+    const page: RepositoryFileSearch = {
+      path: "a",
+      sha: "a".repeat(40),
+      matches: [{ line: 42, before: "", match: query, after: "" }],
+      complete: true,
+      nextOffset: null,
+      skipped: null,
+    };
+    mocks.repos.searchFile.mockResolvedValue(page);
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "forges_repos_contents",
+      arguments: { repo: "org/lib", path: "a", query, ref: "release", context: 0 },
+    });
+    expect(mocks.repos.searchFile).toHaveBeenCalledWith(
+      { owner: "org", repo: "lib" },
+      { path: "a", query, ref: "release", context: 0 },
+    );
+    expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: page });
   });
 
   it("reads repository contents through the shared operation", async () => {

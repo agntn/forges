@@ -14,6 +14,7 @@ import {
   assertPullRequestUpdate,
 } from "./update-input.ts";
 import { assertIssueMetadata, hasIssueMetadata, quoted } from "./issue-fields.ts";
+import { searchFile } from "./file-search.ts";
 import {
   assertRepositoryContentsOptions,
   isCommitSha,
@@ -441,6 +442,14 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
         assertRepositoryContentsOptions(options, this.#platform);
         const normalizedPath = normalizeRepositoryPath(path, this.#platform);
         return this.readRepositoryContents(ref, { ...options, path: normalizedPath });
+      },
+      searchFile: async (ref, request) => {
+        assertRepoRef(ref, "repos.searchFile");
+        assertInput(request, {
+          call: "repos.searchFile",
+          shape: { path: "string", ref: "string", query: "string" },
+        });
+        return searchFile(request, (options) => this.readRepositoryContents(ref, options));
       },
       listTags: async (ref, options) => {
         assertRepoRef(ref, "repos.listTags");
