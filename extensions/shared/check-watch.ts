@@ -70,9 +70,13 @@ export interface WatchPlan {
   readonly until: number;
 }
 
-/** How a watch ended, for the message and for scripts. */
-export interface WatchReport {
+interface WatchSubject {
   readonly target: string;
+  readonly headSha?: string;
+}
+
+/** How a watch ended, for the message and for scripts. */
+export interface WatchReport extends WatchSubject {
   readonly outcome: "passed" | "failed" | "noChecks" | "timedOut" | "error";
   readonly failed: readonly CheckRow[];
   readonly text: string;
@@ -327,6 +331,7 @@ function watchOutput(): ReturnType<typeof Type.Object> {
   });
   const report = Type.Object({
     target: Type.String(),
+    headSha: Type.Optional(Type.String()),
     outcome: Type.Enum(["passed", "failed", "noChecks", "timedOut", "error"]),
     failed: Type.Array(row),
     text: Type.String(),
@@ -435,6 +440,17 @@ function refusal(problem: string, at: string): ToolInputError {
   return new ToolInputError([line], [{ line, at, problem }], WATCH_TOOL);
 }
 
+/** A queued message still belongs to the push that started the watch. */
+function watchSubject(plan: Pick<WatchPlan, "args" | "label">): WatchSubject {
+  const headSha = text(plan.args.headSha);
+  return headSha === undefined ? { target: plan.label } : { target: plan.label, headSha };
+}
+
+/** Short SHA for the reader, full SHA for scripts. */
+function watchLabel({ target, headSha }: WatchSubject): string {
+  return headSha === undefined ? target : `${target} (${sanitizeLine(headSha).slice(0, 7)})`;
+}
+
 /**
  * Waits in steps of up to five minutes until the checks settle, time runs out or the session goes.
  *
@@ -447,23 +463,24 @@ async function watchChecks(
   loop: Readonly<{ plan: WatchPlan; signal: AbortSignal }>,
 ): Promise<WatchReport | undefined> {
   const { plan, signal } = loop;
+  const subject = watchSubject(plan);
   let failures = 0;
   let last: CheckState | undefined;
   while (!signal.aborted) {
     const startedAt = Date.now();
     const left = plan.until - startedAt;
-    if (left <= 0) return timedOut(plan, last);
+    if (left <= 0) return timedOut(subject, last);
     const outcome = await readRound(read, left);
     if (signal.aborted) return undefined;
     let pause = MIN_ROUND_MS - (Date.now() - startedAt);
     if ("error" in outcome) {
       failures += 1;
-      if (failures >= MAX_FAILURES) return failedReport(plan.label, outcome.error);
+      if (failures >= MAX_FAILURES) return failedReport(subject, outcome.error);
       pause = RETRY_MS;
     } else {
       failures = 0;
       last = outcome.state;
-      if (last.settled) return settledReport(plan.label, last);
+      if (last.settled) return settledReport(subject, last);
     }
     if (pause > 0) await pauseFor(pause, signal);
   }
@@ -586,14 +603,15 @@ function concludedAlready(state: CheckState): boolean {
 /**
  * The message for a set that concluded.
  *
- * @param label - The target as the agent named it.
+ * @param subject - Which PR or commit finished.
  * @param state - The settled read.
  * @returns {WatchReport} The report.
  */
-function settledReport(label: string, state: CheckState): WatchReport {
+function settledReport(subject: WatchSubject, state: CheckState): WatchReport {
+  const label = watchLabel(subject);
   if (state.rows.length === 0) {
     const text = `${WATCH_TOOL}: no check ran on ${label}; it looks like there's no CI for it.`;
-    return { target: label, outcome: "noChecks", failed: [], text };
+    return { ...subject, outcome: "noChecks", failed: [], text };
   }
   const failed = state.rows.filter((row) => !PASSING.includes(row.conclusion));
   const lines =
@@ -615,7 +633,7 @@ function settledReport(label: string, state: CheckState): WatchReport {
     );
   }
   return {
-    target: label,
+    ...subject,
     outcome: failed.length > 0 ? "failed" : state.more ? "error" : "passed",
     failed,
     text: lines.join("\n"),
@@ -625,40 +643,42 @@ function settledReport(label: string, state: CheckState): WatchReport {
 /**
  * The message for a watch that ran out of minutes.
  *
- * @param plan - The watch.
+ * @param subject - Which PR or commit we waited for.
  * @param last - The last read that got through, if any.
  * @returns {WatchReport} The report.
  */
-function timedOut(plan: WatchPlan, last: CheckState | undefined): WatchReport {
+function timedOut(subject: WatchSubject, last: CheckState | undefined): WatchReport {
+  const label = watchLabel(subject);
   if (last?.staleHead !== undefined) {
     const head = sanitizeLine(last.staleHead);
-    const text = `${WATCH_TOOL}: stopped watching checks on ${plan.label} at its deadline: the pull request still points at ${head}, not at headSha. Call ${WATCH_TOOL} again with the same headSha to keep waiting; take ${head} only if that push isn't the latest.`;
-    return { target: plan.label, outcome: "timedOut", failed: [], text };
+    const text = `${WATCH_TOOL}: stopped watching checks on ${label} at its deadline: the pull request still points at ${head}, not at headSha. Call ${WATCH_TOOL} again with the same headSha to keep waiting; take ${head} only if that push isn't the latest.`;
+    return { ...subject, outcome: "timedOut", failed: [], text };
   }
   if (last !== undefined && last.rows.length === 0) {
-    const text = `${WATCH_TOOL}: no check showed up on ${plan.label} before the deadline; maybe it has no CI.`;
-    return { target: plan.label, outcome: "noChecks", failed: [], text };
+    const text = `${WATCH_TOOL}: no check showed up on ${label} before the deadline; maybe it has no CI.`;
+    return { ...subject, outcome: "noChecks", failed: [], text };
   }
   const pending = last?.pending ?? [];
   const running =
     pending.length === 0
       ? ""
       : ` with ${pending.slice(0, LISTED_FAILURES).map(sanitizeLine).join(", ")} still running`;
-  const text = `${WATCH_TOOL}: stopped watching checks on ${plan.label} at its deadline${running}. Call ${WATCH_TOOL} again to keep waiting.`;
-  return { target: plan.label, outcome: "timedOut", failed: [], text };
+  const text = `${WATCH_TOOL}: stopped watching checks on ${label} at its deadline${running}. Call ${WATCH_TOOL} again to keep waiting.`;
+  return { ...subject, outcome: "timedOut", failed: [], text };
 }
 
 /**
  * The message for a watch whose reads kept failing.
  *
- * @param label - The target.
+ * @param subject - Which PR or commit we tried to read.
  * @param error - The last failure.
  * @returns {WatchReport} The report.
  */
-function failedReport(label: string, error: unknown): WatchReport {
+function failedReport(subject: WatchSubject, error: unknown): WatchReport {
+  const label = watchLabel(subject);
   const reason = sanitizeLine(error instanceof Error ? error.message : String(error));
   const text = `${WATCH_TOOL}: stopped watching checks on ${label} after ${MAX_FAILURES} failed reads in a row: ${reason}`;
-  return { target: label, outcome: "error", failed: [], text };
+  return { ...subject, outcome: "error", failed: [], text };
 }
 
 /**
@@ -669,7 +689,7 @@ function failedReport(label: string, error: unknown): WatchReport {
  * @returns {ToolResult<WatchAnswer>} The answer, with the report inside.
  */
 function finishedAnswer(target: WatchTarget, state: CheckState): ToolResult<WatchAnswer> {
-  const report = settledReport(target.label, state);
+  const report = settledReport(watchSubject(target), state);
   return answer(report.text, {
     platform: state.platform,
     result: {
