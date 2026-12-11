@@ -1102,11 +1102,12 @@ describe("forges MCP server", () => {
     expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: commit });
   });
 
-  it("searches the requested revision rather than the default branch", async () => {
+  it("searches a tag with a full 256-character Unicode query", async () => {
+    const query = "𐐀".repeat(256);
     const page: RepositoryFileSearch = {
       path: "a",
       sha: "a".repeat(40),
-      matches: [{ line: 42, before: "", match: "v1", after: "" }],
+      matches: [{ line: 42, before: "", match: query, after: "" }],
       complete: true,
       nextOffset: null,
       skipped: null,
@@ -1115,11 +1116,11 @@ describe("forges MCP server", () => {
     const client = await connectTestClient();
     const response = await client.callTool({
       name: "forges_repos_contents",
-      arguments: { repo: "org/lib", path: "a", query: "v1", ref: "release", context: 0 },
+      arguments: { repo: "org/lib", path: "a", query, ref: "release", context: 0 },
     });
     expect(mocks.repos.searchFile).toHaveBeenCalledWith(
       { owner: "org", repo: "lib" },
-      { path: "a", query: "v1", ref: "release", context: 0 },
+      { path: "a", query, ref: "release", context: 0 },
     );
     expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: page });
   });
