@@ -529,6 +529,33 @@ export interface RepositoryContentsOptions {
   maxChars?: number;
 }
 
+/** Find a literal on a single line at a branch, tag or commit. */
+export interface RepositoryFileSearchOptions {
+  path: string;
+  ref: string;
+  query: string;
+  context?: number;
+  offset?: number;
+}
+
+/** One hit per matching line, with up to 100 characters on either side. */
+export interface RepositoryFileMatch {
+  line: number;
+  before: string;
+  match: string;
+  after: string;
+}
+
+/** Only a complete search can rule out a match. */
+export interface RepositoryFileSearch {
+  path: string;
+  sha: string | null;
+  matches: RepositoryFileMatch[];
+  complete: boolean;
+  nextOffset: number | null;
+  skipped: "binary" | "directory" | "oversized" | "unreadable" | null;
+}
+
 /** One bounded slice of a file. Continue with sha and nextOffset. */
 export interface RepositoryFileContents {
   type: "file";
@@ -1050,6 +1077,7 @@ export interface RepositoryResource {
     repo: RepoRef,
     options: RepositoryContentsOptions & { path: string },
   ): Promise<RepositoryContents>;
+  searchFile(repo: RepoRef, options: RepositoryFileSearchOptions): Promise<RepositoryFileSearch>;
   listTags(repo: RepoRef, options?: ListTagsOptions): Promise<PageResult<Tag>>;
   listLabels(repo: RepoRef, options?: ListLabelsOptions): Promise<PageResult<Label>>;
   listTree(repo: RepoRef, options?: ListRepositoryTreeOptions): Promise<RepositoryTreePage>;

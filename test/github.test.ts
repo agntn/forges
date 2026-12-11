@@ -1357,6 +1357,85 @@ describe("GitHubProvider", () => {
     });
   });
 
+  describe("repos.searchFile", () => {
+    const repo = { owner: "org", repo: "lib" };
+    const request = { path: "a", ref: "main", query: "x.y", context: 2 };
+    const sha = "a".repeat(40);
+    const file = (text: string) => ({
+      type: "file",
+      encoding: "base64",
+      size: Buffer.byteLength(text),
+      content: Buffer.from(text).toString("base64"),
+    });
+
+    it("keeps the old commit when main moves between pages", async () => {
+      const prefix = "x.y\n".repeat(50) + "z".repeat(200_001) + "\r\n";
+      const old = file(`${prefix}abcx.ydef\r\n`);
+      mocks.client
+        .mockResolvedValueOnce(sha)
+        .mockResolvedValueOnce(old)
+        .mockResolvedValueOnce("b".repeat(40))
+        .mockResolvedValueOnce(file("xay"))
+        .mockResolvedValueOnce(old);
+      const first = await gh.repos.searchFile(repo, request);
+      expect(first.matches).toHaveLength(50);
+      expect(first).toMatchObject({ complete: false, nextOffset: prefix.length, sha });
+      expect(await gh.repos.searchFile(repo, request)).toMatchObject({
+        matches: [],
+        complete: true,
+      });
+      const offset = first.nextOffset ?? 0;
+      await expect(gh.repos.searchFile(repo, { ...request, offset })).rejects.toMatchObject({
+        status: 409,
+      });
+      const last = await gh.repos.searchFile(repo, { ...request, offset, ref: sha });
+      expect(last).toEqual({
+        path: "a",
+        sha,
+        complete: true,
+        skipped: null,
+        nextOffset: null,
+        matches: [{ line: 52, before: "bc", match: "x.y", after: "de" }],
+      });
+      expect(mocks.client).toHaveBeenLastCalledWith("/repos/org/lib/contents/a", {
+        query: { ref: sha },
+      });
+    });
+
+    it("refuses ambiguous or unbounded searches before reading the file", async () => {
+      for (const invalid of [
+        { query: "a\nb" },
+        { query: "a".repeat(257) },
+        { context: 101 },
+        { offset: -1 },
+        { path: "/" },
+      ]) {
+        await expect(gh.repos.searchFile(repo, { ...request, ...invalid })).rejects.toMatchObject({
+          status: 400,
+        });
+      }
+      expect(mocks.client).not.toHaveBeenCalled();
+    });
+
+    it("distinguishes skipped files from a complete miss", async () => {
+      mocks.client
+        .mockResolvedValueOnce(file("\0"))
+        .mockResolvedValueOnce({ type: "file", encoding: "none", size: 2_000_000 })
+        .mockRejectedValueOnce(makeFetchError(404))
+        .mockResolvedValueOnce([]);
+      for (const skipped of ["binary", "oversized", "unreadable", "directory"]) {
+        expect(await gh.repos.searchFile(repo, { ...request, ref: sha })).toEqual({
+          path: "a",
+          sha,
+          skipped,
+          matches: [],
+          complete: false,
+          nextOffset: null,
+        });
+      }
+    });
+  });
+
   describe("repos.readContents", () => {
     const sha = "cb9d4e5dc0f07fd9504b74e6ef58c37e9a32af38";
     const base64 = (value: string | Uint8Array) => Buffer.from(value).toString("base64");

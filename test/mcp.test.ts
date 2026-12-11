@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => {
     list: vi.fn(),
     get: vi.fn(),
     readContents: vi.fn(),
+    searchFile: vi.fn(),
     listTags: vi.fn(),
     listTree: vi.fn(),
     listLabels: vi.fn(),
@@ -1098,6 +1099,21 @@ describe("forges MCP server", () => {
       { sha: commit.sha },
     );
     expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: commit });
+  });
+
+  it("searches the requested revision rather than the default branch", async () => {
+    const page = { matches: [{ line: 42, match: "v1" }], complete: true };
+    mocks.repos.searchFile.mockResolvedValue(page);
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "forges_repos_contents",
+      arguments: { repo: "org/lib", path: "a", query: "v1", ref: "release", context: 0 },
+    });
+    expect(mocks.repos.searchFile).toHaveBeenCalledWith(
+      { owner: "org", repo: "lib" },
+      { path: "a", query: "v1", ref: "release", context: 0 },
+    );
+    expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: page });
   });
 
   it("reads repository contents through the shared operation", async () => {

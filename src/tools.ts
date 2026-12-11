@@ -140,8 +140,8 @@ function defineTools(): ToolDefinition[] {
       name: "forges_repos_contents",
       title: forgeToolTitle("forges_repos_contents", "Read Repository Contents"),
       description:
-        "Read one file or directory of a repository at a branch, tag or commit; ref defaults to the default branch. A file returns one bounded text slice with the resolved commit sha, its byte size and nextOffset; continue with that sha as ref and nextOffset. Binary files come back labeled with empty content, files above 1 MiB are refused, and a directory returns its entries.",
-      snippet: "Read a file or list a directory of a remote repository without cloning it.",
+        "Read a file slice or list a directory at ref (default branch if omitted). Pass query and ref to search one file instead: up to 50 matching lines with context, case sensitive. An empty page rules out a hit only when complete is true. Continue either mode with sha as ref and nextOffset as offset. Binary files and files over 1 MiB are skipped in searches; reads label binary files and refuse oversized ones.",
+      snippet: "Read or search a file at a revision, or list a directory.",
       ...effect("forges_repos_contents"),
       input: schemas.repositoryContentsParameters,
       execute: (args, { signal }) =>

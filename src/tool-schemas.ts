@@ -229,6 +229,20 @@ export function forgesToolSchemas() {
       }),
     ),
     maxChars: maxChars("file"),
+    query: Type.Optional(
+      Type.String({
+        description: "Find this literal on one line in a file. Requires ref; omit maxChars",
+        minLength: 1,
+        maxLength: 256,
+      }),
+    ),
+    context: Type.Optional(
+      Type.Integer({
+        description: "UTF-16 units either side of the first hit on each line (default 40)",
+        minimum: 0,
+        maximum: 100,
+      }),
+    ),
   });
   const listTreeParameters = closed({
     platform,

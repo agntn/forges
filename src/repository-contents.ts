@@ -9,6 +9,13 @@ import type {
   RepositoryTreeEntry,
 } from "./types.ts";
 
+/** A search needs the decoded file once, not another download per slice. */
+const wholeFile = Symbol("wholeFile");
+
+export function searchReadOptions(path: string, ref: string) {
+  return { path, ref, [wholeFile]: true };
+}
+
 /** Largest file a read decodes. GitHub's contents API stops returning content above it. */
 export const MAX_FILE_BYTES = 1_048_576;
 
@@ -154,6 +161,7 @@ export function buildRepositoryFileFromBytes(
   const window = assertRepositoryContentsOptions(options);
   assertFileSize(path, bytes.length);
   const text = decodeText(bytes);
+  if (wholeFile in options) window.maxChars = MAX_FILE_BYTES;
   const { end, nextOffset, truncated } = textWindowEnd(window, {
     length: text?.length ?? 0,
     pastEnd: "File offset is past the end of the file",
