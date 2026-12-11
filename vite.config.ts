@@ -1,3 +1,4 @@
+import oxlint from "@agntn/ox/oxlint";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -13,6 +14,10 @@ export default defineConfig({
     plugins: ["unicorn", "typescript", "oxc"],
     ignorePatterns: ["dist"],
     overrides: [
+      {
+        files: ["src/**", "test/**"],
+        rules: { "max-params": oxlint.rules["max-params"] },
+      },
       {
         files: ["src/provider.ts", "src/providers/**"],
         rules: { "max-params": ["error", { max: 2 }] },

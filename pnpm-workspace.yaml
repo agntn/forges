@@ -24,6 +24,7 @@ catalogs:
     ufo: 1.6.4
     unstorage: 1.17.6
   dev:
+    "@agntn/ox": 0.2.0
     "@earendil-works/pi-coding-agent": 1.6.0
     "@earendil-works/pi-tui": 1.6.0
     "@iconify-json/lucide": 1.2.160
