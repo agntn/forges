@@ -331,6 +331,7 @@ function watchOutput(): ReturnType<typeof Type.Object> {
   });
   const report = Type.Object({
     target: Type.String(),
+    headSha: Type.Optional(Type.String()),
     outcome: Type.Enum(["passed", "failed", "noChecks", "timedOut", "error"]),
     failed: Type.Array(row),
     text: Type.String(),

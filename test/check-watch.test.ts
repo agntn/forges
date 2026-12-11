@@ -184,6 +184,10 @@ describe("forges_checks_watch", () => {
 
     expect(resultText(done)).toContain("agntn/forges#7 (ddddddd)");
     expect(done.details).toMatchObject({ result: { report: { headSha } } });
+    expect(watches.tool.output).toHaveProperty(
+      "properties.result.properties.report.anyOf.0.properties.headSha.type",
+      "string",
+    );
     expect(resultText(done)).toContain("all 1 without a failure");
     await vi.runAllTimersAsync();
     expect(host.messages).toEqual([]);
@@ -191,11 +195,19 @@ describe("forges_checks_watch", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("tells two green pushes apart even when both messages are still in the queue", async () => {
+  it("tells two green pushes apart when the first report arrives last", async () => {
     const pending = answer([row("build", null)]);
     const { move, tools } = checkTools(pending);
     const host = session();
-    const watches = new CheckWatches(tools, host.api);
+    const first = Promise.withResolvers<void>();
+    let delay = true;
+    const watches = new CheckWatches(tools, {
+      ...host.api,
+      sendMessage: async (message, options) => {
+        if (delay) await first.promise;
+        host.api.sendMessage(message, options);
+      },
+    });
     const args = { repo: "agntn/forges", number: 7 };
     const heads = ["a".repeat(40), "b".repeat(40)];
 
@@ -204,11 +216,15 @@ describe("forges_checks_watch", () => {
       await watches.tool.execute({ ...args, headSha }, { host: tui });
       move(answer([row("build", "success")]));
       await vi.runAllTimersAsync();
+      delay = false;
     }
 
-    expect(host.messages.map(({ message }) => message.details.headSha)).toEqual(heads);
-    expect(host.messages[0]?.message.content).toContain("agntn/forges#7 (aaaaaaa)");
-    expect(host.messages[1]?.message.content).toContain("agntn/forges#7 (bbbbbbb)");
+    expect(host.messages.map(({ message }) => message.details.headSha)).toEqual([heads[1]]);
+    first.resolve();
+    await vi.runAllTimersAsync();
+    expect(host.messages.map(({ message }) => message.details.headSha)).toEqual(heads.toReversed());
+    expect(host.messages[0]?.message.content).toContain("agntn/forges#7 (bbbbbbb)");
+    expect(host.messages[1]?.message.content).toContain("agntn/forges#7 (aaaaaaa)");
   });
 
   it("pins a branch to its commit and watches that commit", async () => {
