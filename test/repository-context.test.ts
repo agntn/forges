@@ -25,7 +25,7 @@ function checkout(remotes: Record<string, string>): string {
 }
 
 describe("parseRemote", () => {
-  it.each([
+  it.for([
     ["https://github.com/agntn/forges.git", "github", "agntn", "forges"],
     ["git@github.com:agntn/forges.git", "github", "agntn", "forges"],
     ["ssh://git@github.com/agntn/forges", "github", "agntn", "forges"],
@@ -44,7 +44,7 @@ describe("parseRemote", () => {
     ["https://acme.visualstudio.com/Web/_git/site", "azure-devops", "acme/Web", "site"],
     ["https://dev.azure.com/acme/v3/_git/v3", "azure-devops", "acme/v3", "v3"],
     ["git@ssh.dev.azure.com:v3/acme/v3/v3", "azure-devops", "acme/v3", "v3"],
-  ])("reads %s", (url, platform, owner, repo) => {
+  ] as const)("reads %s", ([url, platform, owner, repo]) => {
     expect(parseRemote("origin", url)).toEqual({ remote: "origin", platform, owner, repo });
   });
 
@@ -65,7 +65,7 @@ describe("parseRemote", () => {
     ).toBeUndefined();
   });
 
-  it.each([
+  it.for([
     [
       "FORGES_GITEA_BASE_URL",
       "https://codeberg.org/api/v1",
@@ -78,7 +78,7 @@ describe("parseRemote", () => {
       "https://acme.ghe.com/team/app.git",
       "github",
     ],
-  ])("reads %s's host once it points there", (variable, value, url, platform) => {
+  ] as const)("reads %s's host once it points there", ([variable, value, url, platform]) => {
     expect(parseRemote("origin", url)).toBeUndefined();
     vi.stubEnv(variable, value);
     expect(parseRemote("origin", url)).toMatchObject({ platform });

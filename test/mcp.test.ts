@@ -1588,12 +1588,12 @@ describe("forges MCP server", () => {
     expect(mocks.pullRequests.dismissReview).not.toHaveBeenCalled();
   });
 
-  it.each([
+  it.for([
     ["forges_threads_resolve", "resolve", resolveThread, true],
     ["forges_threads_unresolve", "unresolve", unresolveThread, false],
   ] as const)(
     "answers %s with the thread state, not its comments",
-    async (name, method, operation, flag) => {
+    async ([name, method, operation, flag]) => {
       const comment = {
         id: "4313777002",
         body: "Bind each cursor to its original request.\n\n".repeat(20),

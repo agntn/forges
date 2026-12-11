@@ -485,7 +485,7 @@ describe("GitLab global pull-request search", () => {
 });
 
 describe("pull-request search scoped to an owner, without a query", () => {
-  it.each([
+  it.for([
     [
       "github",
       () => new GitHubProvider({ token: "" }),
@@ -504,7 +504,7 @@ describe("pull-request search scoped to an owner, without a query", () => {
       "/repos/issues/search",
       { type: "pulls", state: "all", page: "1", limit: "30", owner: "agntn" },
     ],
-  ] as const)("lists every pull request of the owner on %s", async (_, provider, path, query) => {
+  ] as const)("lists every pull request of the owner on %s", async ([, provider, path, query]) => {
     mocks.rawFetch.mockResolvedValue({ data: [], headers: new Headers() });
     await provider().pullRequests.searchGlobal("", { owner: "agntn" });
     expect(mocks.rawFetch.mock.calls[0]?.[1]?.url).toBe(path);

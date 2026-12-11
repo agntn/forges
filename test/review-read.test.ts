@@ -100,10 +100,10 @@ describe.each([
   });
 });
 
-describe.each([
+describe.for([
   ["github", GitHubProvider, "PUT", { message: "Fixed in abc123.", event: "DISMISS" }],
   ["gitea", GiteaProvider, "POST", { message: "Fixed in abc123." }],
-] as const)("%s review dismissal", (platform, Constructor, method, body) => {
+] as const)("%s review dismissal", ([platform, Constructor, method, body]) => {
   const pull = { owner: "owner", repo: "repo", number: 5 };
 
   it("dismisses the review and hands it back dismissed", async () => {

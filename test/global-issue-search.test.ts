@@ -369,7 +369,7 @@ describe("GitLab global issue search", () => {
 });
 
 describe("issue search scoped to an owner, without a query", () => {
-  it.each([
+  it.for([
     [
       "github",
       () => new GitHubProvider({ token: "" }),
@@ -388,7 +388,7 @@ describe("issue search scoped to an owner, without a query", () => {
       "/repos/issues/search",
       { type: "issues", state: "open", page: "1", limit: "30", owner: "agntn" },
     ],
-  ] as const)("lists every open issue of the owner on %s", async (_, provider, path, query) => {
+  ] as const)("lists every open issue of the owner on %s", async ([, provider, path, query]) => {
     mocks.rawFetch.mockResolvedValue({ data: [], headers: new Headers() });
     await provider().issues.searchGlobal("", { owner: "agntn", state: "open" });
     expect(mocks.rawFetch.mock.calls[0]?.[1]?.url).toBe(path);
