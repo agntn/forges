@@ -8,9 +8,9 @@ import type {
 } from "./types.ts";
 
 function validate({ query, context = 40, offset = 0, ref }: RepositoryFileSearchOptions): void {
-  if (!ref || !query || query.length > 256 || /[\r\n]/u.test(query)) {
+  if (!ref || !/^[^\r\n]{1,256}$/u.test(query)) {
     throw new ForgesError(
-      "File search needs a ref and a single-line query of 1 to 256 UTF-16 units",
+      "File search needs a ref and a single-line query of 1 to 256 Unicode characters",
       { status: 400 },
     );
   }
@@ -61,15 +61,17 @@ export async function searchFile(
   const path = normalizeRepositoryPath(options.path);
   if (!path) throw new ForgesError("File search needs a file path", { status: 400 });
   const incomplete = { path, matches: [], complete: false, nextOffset: null };
+  const { request, resolvedSha } = searchReadOptions(path, options.ref);
   let file: RepositoryContents;
   try {
-    file = await read(searchReadOptions(path, options.ref));
+    file = await read(request);
   } catch (error) {
-    if (!(error instanceof ForgesError) || ![404, 413, 422].includes(error.status ?? 0))
+    const sha = resolvedSha();
+    if (!sha || !(error instanceof ForgesError) || ![404, 413, 422].includes(error.status ?? 0))
       throw error;
     return {
       ...incomplete,
-      sha: isCommitSha(options.ref) ? options.ref : null,
+      sha,
       skipped: error.status === 413 ? "oversized" : "unreadable",
     };
   }

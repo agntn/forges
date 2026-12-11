@@ -13,7 +13,17 @@ import type {
 const wholeFile = Symbol("wholeFile");
 
 export function searchReadOptions(path: string, ref: string) {
-  return { path, ref, [wholeFile]: true };
+  let resolved: string | undefined;
+  return {
+    request: {
+      path,
+      ref,
+      [wholeFile]: (sha: string) => {
+        resolved = sha;
+      },
+    },
+    resolvedSha: () => resolved,
+  };
 }
 
 /** Largest file a read decodes. GitHub's contents API stops returning content above it. */
@@ -59,9 +69,10 @@ export function isCommitSha(ref: string | undefined): ref is string {
 
 /** A moving branch must not splice two versions of one file into a read. */
 export function assertContinuationRef(
-  options: RepositoryContentsOptions | undefined,
+  options: (RepositoryContentsOptions & { [wholeFile]?: (sha: string) => void }) | undefined,
   sha: string,
 ): void {
+  options?.[wholeFile]?.(sha);
   if ((options?.offset ?? 0) > 0 && options?.ref !== sha) {
     throw new ForgesError("Continue file reads with the resolved SHA from the first slice", {
       status: 409,

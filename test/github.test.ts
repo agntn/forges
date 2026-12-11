@@ -1417,6 +1417,28 @@ describe("GitHubProvider", () => {
       expect(mocks.client).not.toHaveBeenCalled();
     });
 
+    it("counts astral characters once in a query", async () => {
+      const query = "𐐀".repeat(256);
+      mocks.client.mockResolvedValueOnce(file(query));
+      const page = await gh.repos.searchFile(repo, { ...request, ref: sha, query });
+      expect(page.matches).toEqual([{ line: 1, match: query, before: "", after: "" }]);
+    });
+
+    it("only skips a missing file once the ref has resolved", async () => {
+      mocks.client
+        .mockRejectedValueOnce(makeFetchError(404))
+        .mockResolvedValueOnce(sha)
+        .mockRejectedValueOnce(makeFetchError(404))
+        .mockResolvedValueOnce(sha)
+        .mockResolvedValueOnce({ type: "file", encoding: "none", size: 2_000_000 });
+      await expect(gh.repos.searchFile(repo, request)).rejects.toMatchObject({ status: 404 });
+      expect(await gh.repos.searchFile(repo, request)).toMatchObject({
+        sha,
+        skipped: "unreadable",
+      });
+      expect(await gh.repos.searchFile(repo, request)).toMatchObject({ sha, skipped: "oversized" });
+    });
+
     it("distinguishes skipped files from a complete miss", async () => {
       mocks.client
         .mockResolvedValueOnce(file("\0"))

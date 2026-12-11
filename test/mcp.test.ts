@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { NotFoundError, RateLimitError } from "../src/errors.ts";
 import { createMcpServer } from "../src/mcp.ts";
+import type { RepositoryFileSearch } from "../src/types.ts";
 import { hashReleaseNotes } from "../src/release-notes.ts";
 import { hashBody } from "../src/body-window.ts";
 import { forgesTools } from "../src/tools.ts";
@@ -1102,7 +1103,14 @@ describe("forges MCP server", () => {
   });
 
   it("searches the requested revision rather than the default branch", async () => {
-    const page = { matches: [{ line: 42, match: "v1" }], complete: true };
+    const page: RepositoryFileSearch = {
+      path: "a",
+      sha: "a".repeat(40),
+      matches: [{ line: 42, before: "", match: "v1", after: "" }],
+      complete: true,
+      nextOffset: null,
+      skipped: null,
+    };
     mocks.repos.searchFile.mockResolvedValue(page);
     const client = await connectTestClient();
     const response = await client.callTool({

@@ -549,7 +549,7 @@ export interface RepositoryFileMatch {
 /** Only a complete search can rule out a match. */
 export interface RepositoryFileSearch {
   path: string;
-  sha: string | null;
+  sha: string;
   matches: RepositoryFileMatch[];
   complete: boolean;
   nextOffset: number | null;
