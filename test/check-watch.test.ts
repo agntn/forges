@@ -160,6 +160,7 @@ describe("forges_checks_watch", () => {
       "- build (id-build): failure https://ci.test/build",
     );
     expect(host.messages[0]?.message.details.outcome).toBe("failed");
+    expect(host.messages[0]?.message.details).not.toHaveProperty("headSha");
     expect(calls.map((call) => call.args.waitSeconds)).toEqual([undefined, 300, 300]);
     expect(host.entries.map((entry) => entry.data)).toEqual([
       expect.objectContaining({
@@ -175,13 +176,39 @@ describe("forges_checks_watch", () => {
     const host = session();
     const watches = new CheckWatches(tools, host.api);
 
-    const done = await watches.tool.execute({ repo: "agntn/forges", number: 7 }, { host: tui });
+    const headSha = "d".repeat(40);
+    const done = await watches.tool.execute(
+      { repo: "agntn/forges", number: 7, headSha },
+      { host: tui },
+    );
 
+    expect(resultText(done)).toContain("agntn/forges#7 (ddddddd)");
+    expect(done.details).toMatchObject({ result: { report: { headSha } } });
     expect(resultText(done)).toContain("all 1 without a failure");
     await vi.runAllTimersAsync();
     expect(host.messages).toEqual([]);
     expect(host.entries).toEqual([]);
     expect(calls).toHaveLength(1);
+  });
+
+  it("tells two green pushes apart even when both messages are still in the queue", async () => {
+    const pending = answer([row("build", null)]);
+    const { move, tools } = checkTools(pending);
+    const host = session();
+    const watches = new CheckWatches(tools, host.api);
+    const args = { repo: "agntn/forges", number: 7 };
+    const heads = ["a".repeat(40), "b".repeat(40)];
+
+    for (const headSha of heads) {
+      move(pending);
+      await watches.tool.execute({ ...args, headSha }, { host: tui });
+      move(answer([row("build", "success")]));
+      await vi.runAllTimersAsync();
+    }
+
+    expect(host.messages.map(({ message }) => message.details.headSha)).toEqual(heads);
+    expect(host.messages[0]?.message.content).toContain("agntn/forges#7 (aaaaaaa)");
+    expect(host.messages[1]?.message.content).toContain("agntn/forges#7 (bbbbbbb)");
   });
 
   it("pins a branch to its commit and watches that commit", async () => {
@@ -273,6 +300,8 @@ describe("forges_checks_watch", () => {
     await vi.runAllTimersAsync();
 
     expect(host.messages[0]?.message.details.outcome).toBe("timedOut");
+    expect(host.messages[0]?.message.details.headSha).toBe("e".repeat(40));
+    expect(host.messages[0]?.message.content).toContain("agntn/forges#7 (eeeeeee)");
     expect(host.messages[0]?.message.content).toContain(`still points at ${"d".repeat(40)}`);
     expect(host.messages[0]?.message.content).not.toContain("no CI");
   });
@@ -367,7 +396,10 @@ describe("forges_checks_watch", () => {
     const host = session();
     const watches = new CheckWatches(tools, host.api);
 
-    await watches.tool.execute({ repo: "agntn/forges", number: 7 }, { host: tui });
+    await watches.tool.execute(
+      { repo: "agntn/forges", number: 7, headSha: "b".repeat(40) },
+      { host: tui },
+    );
     await watches.tool.execute(
       { repo: "agntn/forges", number: 7, headSha: "c".repeat(40) },
       { host: tui },
@@ -376,6 +408,7 @@ describe("forges_checks_watch", () => {
     await vi.runAllTimersAsync();
 
     expect(host.messages).toHaveLength(1);
+    expect(host.messages[0]?.message.details.headSha).toBe("c".repeat(40));
   });
 
   it("keeps waiting when a later page holds a check that started again", async () => {
