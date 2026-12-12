@@ -20,6 +20,7 @@ export default defineBuildConfig({
         "./src/gitcafe.ts",
         "./src/pushin.ts",
         "./src/sourcehut.ts",
+        "./src/cursor-origin.ts",
         "./src/tangled.ts",
         "./src/artifacts.ts",
         "./src/provider.ts",

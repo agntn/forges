@@ -52,7 +52,7 @@ export default defineNuxtConfig({
   /** Docus pages define their own OG images; the alt text is the one thing they leave unset. */
   ogImage: {
     defaults: {
-      alt: "@agntn/forges: one TypeScript API over GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket and SourceHut",
+      alt: "@agntn/forges: one TypeScript API over GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket, SourceHut and Cursor Origin (experimental)",
     },
   },
   icon: {

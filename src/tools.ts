@@ -126,7 +126,7 @@ function defineTools(): ToolDefinition[] {
       description:
         "Get one repository by owner and name, normalized across platforms: description, visibility, default branch, fork parent, viewer permission, merge settings, web and clone URL, owner, and createdAt, updatedAt and pushedAt where the platform reports them. A null viewerPermission means the platform omitted access metadata. A null merge means the platform kept its settings back, as GitHub does without push access and GitLab without a token, or has no pull requests to merge, as Cloudflare Artifacts. It never means no method works.",
       snippet:
-        "Get normalized repository metadata from GitHub, GitLab, Gitea, Bitbucket, or Cloudflare Artifacts.",
+        "Get one repository by owner and name. Cursor Origin requires a local login or CURSOR_AUTH_TOKEN.",
       guidelines: [
         "Prefer forges_* tools over gh api, curl, and raw URLs.",
         "For repository tools, use repo as owner/name or pass owner and repo separately. Platform defaults to github. On artifacts, owner is the namespace.",
@@ -260,7 +260,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_commits_list",
       title: forgeToolTitle("forges_commits_list", "List Commits"),
       description:
-        "List paged commit summaries for one repository, optionally filtered by ref, path, and ISO-8601 since/until dates. Summaries omit changed-file rows and cut each message to its subject line, with messageTruncated on the cut ones, and leave out a committer identical to the author; use forges_commits_get for one commit's files or full message. Gitea rejects path because that API ignores pagination limits for the filter; Forgejo paginates it. Cloudflare Artifacts filters by ref alone and rejects path, since and until; Bitbucket rejects since and until.",
+        "List paged commit summaries for one repository, optionally filtered by ref, path, and ISO-8601 since/until dates. Summaries omit changed-file rows and cut each message to its subject line, with messageTruncated on the cut ones, and leave out a committer identical to the author; use forges_commits_get for one commit's files or full message. Gitea rejects path because that API ignores pagination limits for the filter; Forgejo paginates it. Cloudflare Artifacts filters by ref alone and rejects path, since and until; Bitbucket rejects since and until. Cursor Origin accepts ref and since but not path or until.",
       snippet:
         "Read repository commit history from GitHub, GitLab, Gitea, Bitbucket, or Cloudflare Artifacts.",
       ...effect("forges_commits_list"),
@@ -374,7 +374,7 @@ function defineTools(): ToolDefinition[] {
         "List normalized issues for one repository, optionally filtered by state. Issue bodies are omitted here so one page cannot flood the context; read a single body with forges_issues_get. GitHub serves pull requests from the same endpoint and they are dropped after the page is cut, so an empty page that still carries nextCursor means keep paging, not that the repository has no issues.",
       snippet: "List repository issues across GitHub, GitLab, or Gitea.",
       ...effect("forges_issues_list"),
-      input: schemas.listRepositoryItemsParameters,
+      input: schemas.listIssuesParameters,
       execute: (args, { signal }) => call(signal, (operations) => operations.listIssues(args)),
     }),
     defineTool({
@@ -596,7 +596,7 @@ function defineTools(): ToolDefinition[] {
         "List normalized pull requests, which GitLab calls merge requests, for one repository, optionally filtered by state. Bodies are omitted here; read a single body with forges_pull_requests_get.",
       snippet: "List repository pull requests across GitHub, GitLab, Gitea, or Bitbucket.",
       ...effect("forges_pull_requests_list"),
-      input: schemas.listRepositoryItemsParameters,
+      input: schemas.listPullRequestsParameters,
       execute: (args, { signal }) =>
         call(signal, (operations) => operations.listPullRequests(args)),
     }),
@@ -739,7 +739,7 @@ function defineTools(): ToolDefinition[] {
       title: forgeToolTitle("forges_pull_requests_comments", "List Pull Request Comments"),
       description:
         "List the conversation comments under one pull request, oldest first: the discussion, not the code-review threads that forges_threads_list reads. Comment bodies are truncated here; read one whole with forges_pull_requests_comments_get, and bound the volume with perPage and nextCursor. " +
-        "marker keeps the comments whose body contains it and since the ones created or edited from then on; either reads every page itself, so it takes no cursor and returns no nextCursor. " +
+        "marker keeps the comments whose body contains it and since the ones created or edited from then on; either reads every page itself, so it takes no cursor and returns no nextCursor. Omit since on Cursor Origin. " +
         "A review bot that reports through a sticky comment edits it when its round starts and again when it ends, so pass waitSeconds instead of polling: with since, the call returns once a matching comment is created or edited after that time, and without it once one changes after the call starts. " +
         "The result then holds only the changed comments, plus a wait field with settled, waitedMs and polls; a timeout is settled false with an empty list, not an error. For a bot's review, start with its marker and the push time as since. Drop since on the next call to wait for a fresh edit.",
       snippet: "Read the conversation under a pull request on GitHub, GitLab, Gitea, or Bitbucket.",
@@ -835,7 +835,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_pull_requests_create",
       title: forgeToolTitle("forges_pull_requests_create", "Create Pull Request"),
       description:
-        "Open a pull request, a GitLab merge request, from one branch onto another. This writes to the hosted platform as the account the local credentials belong to, so confirm the branches and the target with the user first.",
+        "Open a pull request, a GitLab merge request, from one branch onto another. This writes to the hosted platform as the account the local credentials belong to, so confirm the branches and the target with the user first. Cursor Origin does not take assignees.",
       snippet: "Create a pull request on GitHub, GitLab, Gitea, or Bitbucket.",
       guidelines: [
         "Use forges_pull_requests_create only when the user explicitly asks to create a pull request.",

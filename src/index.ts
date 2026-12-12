@@ -118,6 +118,11 @@ const providers: Record<ProviderPlatform, () => Promise<ProviderConstructor>> = 
       import("./providers/sourcehut.ts").then((m) => m.SourcehutProvider),
     ),
   ),
+  "cursor-origin": /* @__PURE__ */ lazy(
+    /* @__PURE__ */ queued(() =>
+      import("./providers/cursor-origin.ts").then((m) => m.CursorOriginProvider),
+    ),
+  ),
   tangled: /* @__PURE__ */ lazy(
     /* @__PURE__ */ queued(() => import("./providers/tangled.ts").then((m) => m.TangledProvider)),
   ),
@@ -146,7 +151,7 @@ export async function createProvider(
 ): Promise<Provider> {
   if (!Object.hasOwn(providers, platform)) {
     throw new ForgesError(
-      `Unsupported platform: ${platform}. Supported: github, gitlab, gitea, bitbucket, gitee, azure-devops, gitcafe, pushin, sourcehut, tangled, artifacts`,
+      `Unsupported platform: ${platform}. Supported: ${Object.keys(providers).join(", ")}`,
       { platform },
     );
   }
@@ -217,6 +222,8 @@ function envHint(platform: string): string {
       return "PUSHIN_TOKEN";
     case "sourcehut":
       return "SRHT_TOKEN";
+    case "cursor-origin":
+      return "CURSOR_AUTH_TOKEN";
     case "tangled":
       return "TANGLED_HANDLE with TANGLED_PASSWORD, an app password";
     default:
@@ -241,6 +248,8 @@ function cliHint(platform: string): string | undefined {
       return "`pun login`";
     case "sourcehut":
       return "`hut init`";
+    case "cursor-origin":
+      return "`origin auth login`";
     case "bitbucket":
     case "gitee":
     case "tangled":

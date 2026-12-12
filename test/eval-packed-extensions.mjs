@@ -51,9 +51,14 @@ function declares(...classes) {
 }
 
 const executors = (module) => module.url === `${packageRootUrl}dist/tool-operations.mjs`;
-const anyProvider = declares("GitHubProvider", "GitLabProvider", "GiteaProvider");
+const anyProvider = declares(
+  "GitHubProvider",
+  "GitLabProvider",
+  "GiteaProvider",
+  "CursorOriginProvider",
+);
 const gitHubProvider = declares("GitHubProvider");
-const otherProviders = declares("GitLabProvider", "GiteaProvider");
+const otherProviders = declares("GitLabProvider", "GiteaProvider", "CursorOriginProvider");
 const environmentKeys = ["FORGES_GITHUB_BASE_URL", "GH_TOKEN", "GITHUB_TOKEN"];
 const originalEnvironment = environmentKeys.map((key) => [key, process.env[key]]);
 const expectedToolNames = [
@@ -209,6 +214,8 @@ async function assertPackedMcpServer(root) {
       expectedToolNames,
     );
     assertNotLoaded(executors, "listing tools must not load the executors");
+    const origin = tools.find((tool) => tool.name === "forges_repos_get");
+    assert(origin.inputSchema.properties.platform.enum.includes("cursor-origin"));
 
     const rejected = await client.callTool({
       name: "forges_repos_get",
@@ -467,6 +474,31 @@ async function assertProtocolEras() {
       `${build.from} stays on 2026 after a notification without a version`,
     );
   }
+}
+
+async function assertPackedCursorOrigin() {
+  const { createProvider } = await import(`${packageRootUrl}dist/index.mjs`);
+  const provider = await createProvider("cursor-origin", {
+    token: "test-origin-token",
+    fetch: async (input, init) => {
+      const url = new URL(input);
+      assert.equal(url.origin, "https://api.cursor.com");
+      assert.equal(url.pathname, "/v1/origin/repos/team/project");
+      assert.equal(new Headers(init.headers).get("authorization"), "Bearer test-origin-token");
+      return Response.json({
+        id: "repo-1",
+        owner: { slug: "team" },
+        name: "project",
+        defaultBranch: "trunk",
+        visibility: "private",
+      });
+    },
+  });
+  const { CursorOriginProvider } = await import(`${packageRootUrl}dist/cursor-origin.mjs`);
+  assert(provider instanceof CursorOriginProvider);
+  const repo = await provider.repos.get({ owner: "team", repo: "project" });
+  assert.equal(repo.fullName, "team/project");
+  assert.equal(repo.defaultBranch, "trunk");
 }
 
 async function assertPackedCommitSearch(piTools, ompTools, root = packageRoot) {
@@ -863,6 +895,7 @@ try {
   await assertProtocolEras();
   await assertPackedCommitSearch(piTools, ompTools);
   await assertPackedPrSearch(piTools, ompTools);
+  await assertPackedCursorOrigin();
   await assertPackedIssueSearch(piTools, ompTools);
   await assert.rejects(assertPackedCommitSearch(piTools, ompTools, join(packageRoot, "missing")), {
     code: "ERR_MODULE_NOT_FOUND",

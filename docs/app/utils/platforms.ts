@@ -12,7 +12,8 @@ export interface PlatformInfo {
     | "pushin"
     | "tangled"
     | "artifacts"
-    | "sourcehut";
+    | "sourcehut"
+    | "cursor-origin";
   /** Page slug. GitBucket rides on the GitHub provider, Forgejo on Gitea. */
   readonly slug: string;
   readonly label: string;
@@ -251,6 +252,24 @@ export const PLATFORMS: readonly PlatformInfo[] = [
     templates: "none",
     to: "/platforms/sourcehut",
   },
+  {
+    key: "cursor-origin",
+    slug: "cursor-origin",
+    label: "Cursor Origin",
+    icon: "i-simple-icons-cursor",
+    blurb:
+      "Experimental. Copy the owner and repo from the clone URL. Leave the .git and the old /git/ prefix behind.",
+    host: "api.cursor.com/v1/origin",
+    envVars: ["CURSOR_AUTH_TOKEN"],
+    cli: "origin auth token",
+    configFile: "~/.config/origin-cli/credentials.json",
+    authHeader: "Authorization: Bearer",
+    anonymousReads: "none, sign in with origin auth login",
+    threads: "none, pull request comments only",
+    codeSearch: "none",
+    templates: "none",
+    to: "/platforms/cursor-origin",
+  },
 ];
 
 /** One row per provider class; GitBucket rides on the GitHub row. */
@@ -268,6 +287,7 @@ export const EXPLORER_PLATFORMS = PROVIDER_PLATFORMS.filter(
       "pushin",
       "tangled",
       "sourcehut",
+      "cursor-origin",
     ].includes(platform.key),
 );
 

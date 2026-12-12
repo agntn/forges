@@ -11,6 +11,7 @@ export type ContextPlatform =
   | "gitcafe"
   | "pushin"
   | "sourcehut"
+  | "cursor-origin"
   | "tangled"
   | "artifacts";
 
@@ -24,6 +25,7 @@ export const platformLabels: Record<ContextPlatform, string> = {
   gitcafe: "GitCafe",
   pushin: "Pushin.eu",
   sourcehut: "SourceHut",
+  "cursor-origin": "Cursor Origin (experimental)",
   tangled: "Tangled",
   artifacts: "Cloudflare Artifacts",
 };
@@ -86,6 +88,10 @@ function servesDefault(value: string | undefined, host: string): boolean {
 
 /** The forge the tools would actually call; a web remote on another port is another forge. */
 function endpointOf(location: Location): Endpoint | undefined {
+  if (location.host.toLowerCase().replace(/\.$/, "") === "origin.cursor.com") {
+    if (location.web && (location.protocol !== "https:" || location.port)) return undefined;
+    return { platform: "cursor-origin", prefix: "" };
+  }
   const name = bareHost(location.host);
   if (azureHosts.has(name) || name.endsWith(".visualstudio.com")) {
     return { platform: "azure-devops", prefix: "" };
@@ -172,6 +178,7 @@ export function parseRemote(remote: string, url: string): ForgeRemote | undefine
   if (parts.some((part) => part === undefined)) return undefined;
   let names = parts as string[];
   let pattern = segment;
+  if (platform === "cursor-origin" && names.length === 3 && names[0] === "git") names.shift();
   if (platform === "azure-devops") {
     if (!location.web && names[0] === "v3") names.shift();
     if (location.web && names.at(-2) === "_git") names.splice(-2, 1);

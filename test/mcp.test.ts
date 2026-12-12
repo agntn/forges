@@ -430,6 +430,45 @@ describe("forges MCP server", () => {
     expect([...repeated].filter(([, count]) => count >= 5)).toEqual([]);
   });
 
+  it("offers Cursor Origin for supported repository and pull request operations only", async () => {
+    const client = await connectTestClient();
+    const { tools } = await client.listTools();
+    const offered = tools.filter((tool) =>
+      JSON.stringify(tool.inputSchema.properties?.platform ?? null).includes("cursor-origin"),
+    );
+    expect(offered.map((tool) => tool.name)).toEqual([
+      "forges_repos_get",
+      "forges_repos_contents",
+      "forges_repos_tags",
+      "forges_commits_list",
+      "forges_commits_get",
+      "forges_commits_checks",
+      "forges_pull_requests_list",
+      "forges_pull_requests_get",
+      "forges_pull_requests_get_many",
+      "forges_pull_requests_files",
+      "forges_pull_requests_checks",
+      "forges_pull_requests_comments",
+      "forges_pull_requests_comments_get",
+      "forges_pull_requests_events",
+      "forges_pull_requests_comments_update",
+      "forges_pull_requests_comments_delete",
+      "forges_pull_requests_create",
+    ]);
+
+    const args = { platform: "cursor-origin", repo: "team/project" };
+    const refused = await client.callTool({ name: "forges_issues_list", arguments: args });
+    expect(refused.isError).toBe(true);
+    expect(text(refused.content)).toContain("platform");
+    expect(mocks.createProvider).not.toHaveBeenCalled();
+
+    mocks.repos.get.mockResolvedValue(repository);
+    const response = await client.callTool({ name: "forges_repos_get", arguments: args });
+    expect(response.isError).not.toBe(true);
+    expect(mocks.createProvider).toHaveBeenCalledWith("cursor-origin", { token: "test-token" });
+    expect(mocks.repos.get).toHaveBeenCalledWith({ owner: "team", repo: "project" });
+  });
+
   it("offers artifacts only to the tools Cloudflare Artifacts can answer", async () => {
     const client = await connectTestClient();
 

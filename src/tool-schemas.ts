@@ -5,19 +5,21 @@ import { THREAD_EVENT_KINDS } from "./thread-event.ts";
 import type { PullRequestReviewEvent, ThreadEventKind } from "./types.ts";
 import { MAX_REVIEW_COMMENTS } from "./update-input.ts";
 
-/** The platforms every tool surface accepts, re-exported from `src/tool-operations.ts`. */
-export type ForgesPlatform =
-  | "github"
-  | "gitlab"
-  | "gitea"
-  | "bitbucket"
-  | "gitee"
-  | "azure-devops"
-  | "gitcafe"
-  | "pushin"
-  | "sourcehut"
-  | "tangled"
-  | "artifacts";
+const commonPlatforms = [
+  "github",
+  "gitlab",
+  "gitea",
+  "bitbucket",
+  "gitee",
+  "azure-devops",
+  "gitcafe",
+  "pushin",
+  "sourcehut",
+  "tangled",
+] as const;
+
+/** The platforms accepted across the tool surface. */
+export type ForgesPlatform = (typeof commonPlatforms)[number] | "cursor-origin" | "artifacts";
 
 /**
  * Build the parameter schemas for the forges tool surface.
@@ -29,45 +31,21 @@ export type ForgesPlatform =
  * model can never point an operation at a host of its choosing.
  */
 export function forgesToolSchemas() {
-  const platform = Type.Optional(
-    Type.Unsafe<Exclude<ForgesPlatform, "artifacts">>({
-      type: "string",
-      enum: [
-        "github",
-        "gitlab",
-        "gitea",
-        "bitbucket",
-        "gitee",
-        "azure-devops",
-        "gitcafe",
-        "pushin",
-        "sourcehut",
-        "tangled",
-      ],
-      description: "Forge (default: github)",
-      default: "github",
-    }),
+  function platforms<T extends ForgesPlatform>(names: readonly T[], description: string) {
+    return Type.Optional(
+      Type.Unsafe<T>({ type: "string", enum: names, description, default: "github" }),
+    );
+  }
+  const platform = platforms(commonPlatforms, "Forge (default: github)");
+  const originPlatform = platforms(
+    [...commonPlatforms, "cursor-origin"],
+    "Forge (default: github). Cursor Origin is experimental.",
   );
-  /** Artifacts keeps Git and nothing else, so only the five reads it answers offer it. */
-  const gitPlatform = Type.Optional(
-    Type.Unsafe<ForgesPlatform>({
-      type: "string",
-      enum: [
-        "github",
-        "gitlab",
-        "gitea",
-        "bitbucket",
-        "gitee",
-        "azure-devops",
-        "gitcafe",
-        "pushin",
-        "sourcehut",
-        "tangled",
-        "artifacts",
-      ],
-      description: "Forge (default: github). Artifacts uses a namespace as owner.",
-      default: "github",
-    }),
+  const gitDescription = "Forge (default: github). Artifacts uses a namespace as owner.";
+  const gitPlatform = platforms([...commonPlatforms, "artifacts"], gitDescription);
+  const gitReadPlatform = platforms(
+    [...commonPlatforms, "cursor-origin", "artifacts"],
+    `${gitDescription} Cursor Origin is experimental.`,
   );
   /** Repository tools take the owner inside `repo` as readily as on its own field. */
   const owner = Type.Optional(
@@ -210,9 +188,9 @@ export function forgesToolSchemas() {
     cursor,
     perPage,
   });
-  const repositoryParameters = closed({ platform: gitPlatform, owner, repo });
+  const repositoryParameters = closed({ platform: gitReadPlatform, owner, repo });
   const repositoryContentsParameters = closed({
-    platform: gitPlatform,
+    platform: gitReadPlatform,
     owner,
     repo,
     path: Type.String({
@@ -381,7 +359,7 @@ export function forgesToolSchemas() {
     cursor,
     perPage,
   });
-  const commitParameters = closed({ platform: gitPlatform, owner, repo, sha });
+  const commitParameters = closed({ platform: gitReadPlatform, owner, repo, sha });
   /**
    * The waiting mode of the check listing. The bound repeats
    * `MAX_WAIT_SECONDS` from `src/poll.ts`, which this file cannot
@@ -396,7 +374,7 @@ export function forgesToolSchemas() {
     }),
   );
   const listCommitChecksParameters = closed({
-    platform,
+    platform: originPlatform,
     owner,
     repo,
     ref: Type.String({
@@ -426,7 +404,7 @@ export function forgesToolSchemas() {
     maxChars: maxChars("patch"),
   });
   const listCommitsParameters = closed({
-    platform: gitPlatform,
+    platform: gitReadPlatform,
     owner,
     repo,
     ref,
@@ -501,7 +479,7 @@ export function forgesToolSchemas() {
     ),
     maxChars: maxChars("log"),
   });
-  const listTagsParameters = closed({ platform, owner, repo, cursor, perPage });
+  const listTagsParameters = closed({ platform: originPlatform, owner, repo, cursor, perPage });
   const listLabelsParameters = closed({ platform, owner, repo, cursor, perPage });
   const listReleasesParameters = closed({ platform, owner, repo, cursor, perPage });
   const releaseParameters = closed({
@@ -551,14 +529,9 @@ export function forgesToolSchemas() {
     prerelease,
     account,
   });
-  const listRepositoryItemsParameters = closed({
-    platform,
-    owner,
-    repo,
-    cursor,
-    perPage,
-    state,
-  });
+  const repositoryItems = { owner, repo, cursor, perPage, state };
+  const listIssuesParameters = closed({ platform, ...repositoryItems });
+  const listPullRequestsParameters = closed({ platform: originPlatform, ...repositoryItems });
   const searchRepositoryItemsParameters = closed({
     platform,
     owner,
@@ -609,7 +582,7 @@ export function forgesToolSchemas() {
     }),
   );
   const pullRequestParameters = closed({
-    platform,
+    platform: originPlatform,
     owner,
     repo,
     number,
@@ -617,14 +590,14 @@ export function forgesToolSchemas() {
     closingIssues,
   });
   const pullRequestsParameters = closed({
-    platform,
+    platform: originPlatform,
     owner,
     repo,
     numbers: pullRequestNumbers,
     maxChars: sharedMaxChars,
     closingIssues,
   });
-  const listCommentsParameters = closed({ platform, owner, repo, number, cursor, perPage });
+  const pullRequestPage = { owner, repo, number, cursor, perPage };
   const listIssueCommentsParameters = closed({
     platform,
     owner,
@@ -633,9 +606,9 @@ export function forgesToolSchemas() {
     cursor,
     perPage,
   });
-  const listPullRequestFilesParameters = listCommentsParameters;
+  const listPullRequestFilesParameters = closed({ platform: originPlatform, ...pullRequestPage });
   const listPullRequestChecksParameters = closed({
-    platform,
+    platform: originPlatform,
     owner,
     repo,
     number,
@@ -650,7 +623,7 @@ export function forgesToolSchemas() {
       }),
     ),
   });
-  const listPullRequestReviewsParameters = listCommentsParameters;
+  const listPullRequestReviewsParameters = closed({ platform, ...pullRequestPage });
   const pullRequestReviewParameters = closed({
     platform,
     owner,
@@ -715,7 +688,7 @@ export function forgesToolSchemas() {
     }),
     account,
   });
-  const commentParameters = closed({ platform, owner, repo, number, commentId });
+  const commentParameters = closed({ platform: originPlatform, owner, repo, number, commentId });
   const issueCommentParameters = closed({
     platform,
     owner,
@@ -740,7 +713,7 @@ export function forgesToolSchemas() {
     perPage,
   });
   const listEventsParameters = closed({
-    platform,
+    platform: originPlatform,
     owner,
     repo,
     number,
@@ -788,12 +761,8 @@ export function forgesToolSchemas() {
       }),
     );
   const listPullRequestCommentsParameters = closed({
-    platform,
-    owner,
-    repo,
-    number,
-    cursor,
-    perPage,
+    platform: originPlatform,
+    ...pullRequestPage,
     marker: Type.Optional(
       Type.String({
         description:
@@ -896,7 +865,7 @@ export function forgesToolSchemas() {
     minLength: 1,
   });
   const updateCommentParameters = closed({
-    platform,
+    platform: originPlatform,
     owner,
     repo,
     number,
@@ -913,7 +882,14 @@ export function forgesToolSchemas() {
     body: newCommentBody,
     account,
   });
-  const deleteCommentParameters = closed({ platform, owner, repo, number, commentId, account });
+  const deleteCommentParameters = closed({
+    platform: originPlatform,
+    owner,
+    repo,
+    number,
+    commentId,
+    account,
+  });
   const deleteIssueCommentParameters = closed({
     platform,
     owner,
@@ -962,7 +938,7 @@ export function forgesToolSchemas() {
     account,
   });
   const createPullRequestParameters = closed({
-    platform,
+    platform: originPlatform,
     owner,
     repo,
     title: Type.String({ description: "Pull-request title", minLength: 1 }),
@@ -1220,7 +1196,8 @@ export function forgesToolSchemas() {
     releaseParameters,
     createReleaseParameters,
     updateReleaseParameters,
-    listRepositoryItemsParameters,
+    listIssuesParameters,
+    listPullRequestsParameters,
     searchRepositoryItemsParameters,
     issueParameters,
     issuesParameters,
@@ -1232,7 +1209,6 @@ export function forgesToolSchemas() {
     deleteIssueCommentParameters,
     pullRequestParameters,
     pullRequestsParameters,
-    listCommentsParameters,
     listPullRequestFilesParameters,
     listPullRequestChecksParameters,
     listPullRequestReviewsParameters,

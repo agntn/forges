@@ -5,7 +5,7 @@ export default defineAppConfig({
   seo: {
     title: "@agntn/forges",
     description:
-      "One TypeScript API over GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket and SourceHut: repos, issues, pull requests, review threads, commits and CI in one shape.",
+      "Read commits, file issues, review pull requests and check CI across GitHub, GitLab and more with one TypeScript API. Cursor Origin support is experimental.",
     schema: {
       type: "SoftwareApplication",
       applicationCategory: "DeveloperApplication",

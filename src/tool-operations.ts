@@ -134,7 +134,7 @@ import type {
 
 export type { ForgesPlatform };
 
-const baseUrlEnvByPlatform: Record<ForgesPlatform, string> = {
+const baseUrlEnvByPlatform: Record<Exclude<ForgesPlatform, "cursor-origin">, string> = {
   github: "FORGES_GITHUB_BASE_URL",
   gitlab: "FORGES_GITLAB_BASE_URL",
   gitea: "FORGES_GITEA_BASE_URL",
@@ -191,6 +191,8 @@ const DEFAULT_API_HOSTS = [
   "pushin.eu",
   "sr.ht",
   "tangled.org",
+  "api.cursor.com",
+  "origin.cursor.com",
   "api.cloudflare.com",
 ] as const;
 
@@ -214,16 +216,20 @@ function withoutEndpoint(message: string): string {
   return redactEndpoint(message, forgeHosts());
 }
 
+function configuredBaseURL(platform: ForgesPlatform): string | undefined {
+  return platform === "cursor-origin" ? undefined : process.env[baseUrlEnvByPlatform[platform]];
+}
+
 /** An account key extends its platform key, so a platform reset drops it too. */
 function providerKey(platform: ForgesPlatform, account?: string): string {
-  const baseURL = process.env[baseUrlEnvByPlatform[platform]];
+  const baseURL = configuredBaseURL(platform);
   const key = baseURL === undefined ? platform : `${platform} ${baseURL}`;
   return account === undefined ? key : `${key} @${account.toLowerCase()}`;
 }
 
 /** The local credential, or null when the chain found none or an empty token asks for none. */
 function configuredCredential(platform: Exclude<ForgesPlatform, "artifacts">): AuthResult | null {
-  const baseURL = process.env[baseUrlEnvByPlatform[platform]];
+  const baseURL = configuredBaseURL(platform);
   const credential = resolveToken(platform, { baseURL });
   return credential === null || credential.token === "" ? null : credential;
 }
@@ -234,7 +240,7 @@ async function createConfiguredProvider(
   credential: AuthResult | null,
 ): Promise<Provider> {
   const token = credential?.token ?? "";
-  const baseURL = process.env[baseUrlEnvByPlatform[platform]];
+  const baseURL = configuredBaseURL(platform);
   const provider = await createProvider(platform, {
     token,
     ...(baseURL === undefined ? {} : { baseURL }),
@@ -281,6 +287,7 @@ const credentialSetup: Record<ForgesPlatform, Readonly<{ variable: string; login
   gitcafe: { variable: "CAFE_TOKEN", login: "cafe auth login" },
   pushin: { variable: "PUSHIN_TOKEN", login: "pun login" },
   sourcehut: { variable: "SRHT_TOKEN", login: "hut init" },
+  "cursor-origin": { variable: "CURSOR_AUTH_TOKEN", login: "origin auth login" },
   tangled: { variable: "TANGLED_HANDLE with TANGLED_PASSWORD, an app password" },
   artifacts: {
     variable: "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID",
@@ -297,6 +304,7 @@ const loginCli = {
   gitcafe: "cafe",
   pushin: "pun",
   sourcehut: "hut",
+  "cursor-origin": "origin",
 } satisfies Record<
   Exclude<ForgesPlatform, "artifacts" | "bitbucket" | "gitee" | "tangled">,
   string
@@ -307,14 +315,17 @@ function credentialSetupHint(platform: ForgesPlatform): string {
   return login === undefined ? `Set ${variable}.` : `Set ${variable} or log in with \`${login}\`.`;
 }
 
-/** The way past a rejected token, which stays pinned until forges_auth_reload drops it. */
+/** Cursor Origin has no profile endpoint, so it cannot use forges_auth_reload. */
 function rejectedTokenHint(
   platform: Exclude<ForgesPlatform, "artifacts">,
   credential: TokenOrigin,
 ): string {
   const { source, origin } = credential;
   const expired = "was rejected, so it has likely expired or been revoked.";
-  const reload = "then call forges_auth_reload and retry.";
+  const reload =
+    platform === "cursor-origin"
+      ? "then restart the tool host and retry."
+      : "then call forges_auth_reload and retry.";
   if (platform === "tangled") {
     return `The Tangled app password from ${origin} ${expired} Create a new one, or check that TANGLED_HANDLE names its account, ${reload}`;
   }
@@ -383,7 +394,7 @@ function accountProvider(platform: ForgesPlatform, account: string): Promise<Pro
   const pinned = pinnedProviders.get(key);
   if (pinned) return pinned;
 
-  const baseURL = process.env[baseUrlEnvByPlatform[platform]];
+  const baseURL = configuredBaseURL(platform);
   const credential = resolveToken(platform, { baseURL, account });
   if (credential === null || credential.token === "") {
     throw new AuthenticationError(
@@ -419,6 +430,7 @@ async function verifiedAccountProvider(
 
 function readProvider(platform: ForgesPlatform): Promise<Provider> {
   if (platform === "artifacts") return artifactsProvider();
+  if (platform === "cursor-origin") return authenticatedProvider(platform);
   const key = providerKey(platform);
   const authenticated = pinnedProviders.get(key);
   if (authenticated) return authenticated;

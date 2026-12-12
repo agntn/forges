@@ -15,6 +15,7 @@ import { AzureDevOpsProvider } from "../src/providers/azure-devops.ts";
 import { GitCafeProvider } from "../src/providers/gitcafe.ts";
 import { PushinProvider } from "../src/providers/pushin.ts";
 import { SourcehutProvider } from "../src/providers/sourcehut.ts";
+import { CursorOriginProvider } from "../src/providers/cursor-origin.ts";
 import { TangledProvider } from "../src/providers/tangled.ts";
 import { AuthenticationError, ForgesError } from "../src/errors.ts";
 
@@ -32,6 +33,25 @@ describe("createProvider factory", () => {
     ["sourcehut", SourcehutProvider],
   ] as const)("builds the %s provider", async (platform, ProviderClass) => {
     expect(await createProvider(platform, baseConfig)).toBeInstanceOf(ProviderClass);
+  });
+
+  it.each([
+    "https://other.example",
+    "https://origin.cursor.com",
+    "https://api.cursor.com/v1/origin",
+  ])("rejects %s before asking for an Origin token", async (baseURL) => {
+    await expect(createProvider("cursor-origin", { baseURL })).rejects.toMatchObject({
+      status: 400,
+      message: "Use https://api.cursor.com for Cursor Origin",
+    });
+  });
+
+  it("accepts the Origin API host regardless of case", async () => {
+    const origin = await createProvider("cursor-origin", {
+      baseURL: "https://API.CURSOR.COM/",
+      token: "test-token",
+    });
+    expect(origin).toBeInstanceOf(CursorOriginProvider);
   });
 
   it("builds the tangled provider for the handle its app password signs in as", async () => {
@@ -78,6 +98,10 @@ describe("createProvider factory", () => {
     ["gitcafe", "Set CAFE_TOKEN, pass { token: '...' }, or log in with `cafe auth login`."],
     ["pushin", "Set PUSHIN_TOKEN, pass { token: '...' }, or log in with `pun login`."],
     ["sourcehut", "Set SRHT_TOKEN, pass { token: '...' }, or log in with `hut init`."],
+    [
+      "cursor-origin",
+      "Set CURSOR_AUTH_TOKEN, pass { token: '...' }, or log in with `origin auth login`.",
+    ],
     [
       "tangled",
       "Set TANGLED_HANDLE with TANGLED_PASSWORD, an app password, or pass { username: '...', token: '...' }.",
@@ -210,6 +234,7 @@ describe("entry points", () => {
     ["gitcafe", () => import("../src/gitcafe.ts"), { GitCafeProvider, Provider }],
     ["pushin", () => import("../src/pushin.ts"), { PushinProvider, Provider }],
     ["sourcehut", () => import("../src/sourcehut.ts"), { SourcehutProvider, Provider }],
+    ["cursor-origin", () => import("../src/cursor-origin.ts"), { CursorOriginProvider, Provider }],
     ["tangled", () => import("../src/tangled.ts"), { TangledProvider, Provider }],
     ["artifacts", () => import("../src/artifacts.ts"), { ArtifactsProvider, Provider }],
   ])("the %s sub-path exports its classes and nothing else", async (_, load, classes) => {
@@ -228,6 +253,7 @@ describe("entry point types", () => {
     "gitcafe",
     "pushin",
     "sourcehut",
+    "cursor-origin",
     "tangled",
     "artifacts",
   ] as const;

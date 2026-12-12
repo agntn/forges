@@ -60,7 +60,7 @@ if (argv.length === 1 && argv[0] === "mcp") {
       name: "forges",
       version,
       description:
-        "One API for GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, SourceHut, Tangled, GitBucket, and Cloudflare Artifacts",
+        "One API for GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, SourceHut, Cursor Origin (experimental), Tangled, GitBucket, and Cloudflare Artifacts",
       /** One key per command: lists are for agents, not shell lines. */
       tools: forgesTools().filter((tool) => !tool.name.endsWith("_many")),
       mcp: true,

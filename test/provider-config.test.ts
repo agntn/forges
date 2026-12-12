@@ -4,6 +4,7 @@ import { createProvider, type ProviderPlatform } from "../src/index.ts";
 import { ArtifactsProvider } from "../src/providers/artifacts.ts";
 import { AzureDevOpsProvider } from "../src/providers/azure-devops.ts";
 import { BitbucketProvider } from "../src/providers/bitbucket.ts";
+import { CursorOriginProvider } from "../src/providers/cursor-origin.ts";
 import { GitCafeProvider } from "../src/providers/gitcafe.ts";
 import { PushinProvider } from "../src/providers/pushin.ts";
 import { SourcehutProvider } from "../src/providers/sourcehut.ts";
@@ -27,6 +28,7 @@ const providers = [
   ["gitcafe", GitCafeProvider],
   ["pushin", PushinProvider],
   ["sourcehut", SourcehutProvider],
+  ["cursor-origin", CursorOriginProvider],
   ["tangled", TangledProvider],
   ["artifacts", ArtifactsProvider],
 ] as const satisfies readonly (readonly [ProviderPlatform, unknown])[];
