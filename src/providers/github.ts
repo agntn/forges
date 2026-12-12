@@ -90,6 +90,7 @@ import type {
   CreateCommentInput,
   CreateIssueInput,
   CreatePullRequestInput,
+  CreatePullRequestReviewInput,
   CreateReleaseInput,
   IssueState,
   ListReleasesOptions,
@@ -1847,6 +1848,33 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     }
   }
 
+  protected override async createPullRequestReview(
+    pull: IssueRef,
+    { event, body, comments }: CreatePullRequestReviewInput,
+  ): Promise<PullRequestReview> {
+    try {
+      const raw = await this.client<GitHubPullRequestReview>(this.#reviewPath(pull), {
+        method: "POST",
+        body: {
+          event: event.toUpperCase(),
+          body,
+          comments: comments?.map(({ path, body, line, side = "right", startLine }) => ({
+            path,
+            body,
+            line,
+            side: side.toUpperCase(),
+            ...(startLine === undefined
+              ? {}
+              : { start_line: startLine, start_side: side.toUpperCase() }),
+          })),
+        },
+      });
+      return this.#requireReview(raw);
+    } catch (error) {
+      throw await this.#reviewError(pull, error);
+    }
+  }
+
   /** The dismissal answers with the review itself, no second read. */
   protected override async dismissPullRequestReview(
     pull: IssueRef,
@@ -1863,8 +1891,9 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     }
   }
 
-  #reviewPath({ owner, repo, number }: IssueRef, reviewId: string): string {
-    return `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/pulls/${encodePathSegment(number, "Number")}/reviews/${encodePathSegment(reviewId, "Review id")}`;
+  #reviewPath({ owner, repo, number }: IssueRef, reviewId?: string): string {
+    const path = `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/pulls/${encodePathSegment(number, "Number")}/reviews`;
+    return reviewId === undefined ? path : `${path}/${encodePathSegment(reviewId, "Review id")}`;
   }
 
   #requireReview(raw: GitHubPullRequestReview): PullRequestReview {

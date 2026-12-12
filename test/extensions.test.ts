@@ -54,6 +54,7 @@ const mocks = vi.hoisted(() => {
     listChecks: vi.fn(),
     listReviews: vi.fn(),
     getReview: vi.fn(),
+    createReview: vi.fn(),
     dismissReview: vi.fn(),
     search: vi.fn(),
     get: vi.fn(),
@@ -168,6 +169,7 @@ const toolNames = [
   "forges_pull_requests_checks",
   "forges_pull_requests_reviews",
   "forges_pull_requests_reviews_get",
+  "forges_pull_requests_reviews_create",
   "forges_pull_requests_reviews_dismiss",
   "forges_pull_requests_comments",
   "forges_pull_requests_comments_get",
@@ -1531,6 +1533,75 @@ describe("Forges Pi extension", () => {
     expect(mocks.pullRequests.merge).not.toHaveBeenCalled();
   });
 
+  it("shows the verdict and every inline comment before Pi submits a review", async () => {
+    const confirm = vi.fn().mockResolvedValue(true);
+    mocks.users.authenticated.mockResolvedValue({ id: "2", login: "oritwoen" });
+    const input = {
+      event: "request_changes",
+      body: "Fix both cases.\u001B[2J",
+      comments: [
+        { path: "old.ts", startLine: 3, line: 5, side: "left", body: "Keep this.\nIt matters." },
+        { path: "new\nfile.ts", line: 8, body: "Check the cursor.\u001B[2J" },
+      ],
+    };
+    mocks.pullRequests.createReview.mockResolvedValue({
+      ...writtenReview,
+      state: "changes_requested",
+      body: input.body,
+    });
+    const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_reviews_create");
+    const result = await tool.execute(
+      "test",
+      { repo: "agntn/forges", number: 5, account: "oritwoen", ...input },
+      undefined,
+      undefined,
+      approvalPiContext(confirm),
+    );
+
+    expect(confirm).toHaveBeenCalledWith(
+      "Submit review?",
+      [
+        "Repository  agntn/forges on GitHub",
+        "Account     oritwoen",
+        "Number      #5",
+        "Event       request_changes",
+        "",
+        "Review",
+        "Fix both cases. ",
+        "",
+        "Comment 1   old.ts:3-5 (left)",
+        "Keep this.\nIt matters.",
+        "",
+        "Comment 2   new file.ts:8 (right)",
+        "Check the cursor. ",
+      ].join("\n"),
+      { signal: undefined },
+    );
+    expect(mocks.pullRequests.createReview).toHaveBeenCalledWith(
+      { owner: "agntn", repo: "forges", number: 5 },
+      input,
+    );
+    expect(result.details.result).toMatchObject({ state: "changes_requested" });
+  });
+
+  it("does not submit an approval without Pi confirmation", async () => {
+    const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_reviews_create");
+    const params = { repo: "agntn/forges", number: 5, event: "approve" };
+    await expect(
+      tool.execute("test", params, undefined, undefined, approvalPiContext(vi.fn(), false)),
+    ).rejects.toThrow("forges_pull_requests_reviews_create needs interactive approval");
+    await expect(
+      tool.execute(
+        "test",
+        params,
+        undefined,
+        undefined,
+        approvalPiContext(vi.fn().mockResolvedValue(false)),
+      ),
+    ).rejects.toThrow("forges_pull_requests_reviews_create was cancelled by the user");
+    expect(mocks.pullRequests.createReview).not.toHaveBeenCalled();
+  });
+
   it("shows the review and message it dismisses and dismisses after Pi approval", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
     mocks.pullRequests.dismissReview.mockResolvedValue({ ...writtenReview, state: "dismissed" });
@@ -2298,6 +2369,7 @@ describe("Forges OMP extension", () => {
       forges_pull_requests_comments_delete: true,
       forges_pull_requests_update: true,
       forges_pull_requests_merge: true,
+      forges_pull_requests_reviews_create: true,
       forges_pull_requests_reviews_dismiss: true,
       forges_releases_create: true,
       forges_releases_update: true,

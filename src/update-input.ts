@@ -2,12 +2,15 @@ import { assertAssignees } from "./assignees.ts";
 import { ForgesError } from "./errors.ts";
 import { assertIssueMetadata, assertNoIssueMetadata, hasIssueMetadata } from "./issue-fields.ts";
 import type {
+  CreatePullRequestReviewInput,
   DismissPullRequestReviewInput,
   MergePullRequestInput,
+  PullRequestReviewCommentInput,
   UpdateIssueInput,
 } from "./types.ts";
 
 const MAX_LABELS = 100;
+export const MAX_REVIEW_COMMENTS = 50;
 
 /** The input field a refusal names, and the platform it came from. */
 interface Field {
@@ -125,6 +128,77 @@ export function assertDismissInput(input: DismissPullRequestReviewInput, platfor
   }
   if (input.message.trim() === "") {
     throw new ForgesError("A dismissal needs a message saying why the review no longer applies", {
+      status: 400,
+      platform,
+    });
+  }
+}
+
+const REVIEW_EVENTS = ["approve", "request_changes", "comment"];
+
+function isText(value: unknown): boolean {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function validLine(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function reviewCommentFault(comment: PullRequestReviewCommentInput): string | undefined {
+  if (!isText(comment.path)) return "needs a path";
+  if (!isText(comment.body)) return "needs a body";
+  if (!validLine(comment.line)) return "needs a positive line number";
+  if (comment.side !== undefined && !["left", "right"].includes(comment.side)) {
+    return 'takes side "left" or "right"';
+  }
+  return comment.startLine === undefined ||
+    (validLine(comment.startLine) && comment.startLine < comment.line)
+    ? undefined
+    : "takes a startLine of 1 or more, before its line";
+}
+
+function assertReviewComments(comments: unknown, platform?: string): void {
+  if (comments === undefined) return;
+  if (!Array.isArray(comments) || comments.length > MAX_REVIEW_COMMENTS) {
+    throw new ForgesError(`comments must be an array of at most ${MAX_REVIEW_COMMENTS}`, {
+      status: 400,
+      platform,
+    });
+  }
+  for (const [index, comment] of comments.entries()) {
+    const fault =
+      typeof comment === "object" && comment !== null
+        ? reviewCommentFault(comment as PullRequestReviewCommentInput)
+        : "must be an object";
+    if (fault !== undefined) {
+      throw new ForgesError(`Review comment ${index + 1} ${fault}`, { status: 400, platform });
+    }
+  }
+}
+
+function assertGitLabApproval(input: CreatePullRequestReviewInput): void {
+  if (input.event !== "approve" || input.body !== undefined || input.comments?.length) {
+    throw new ForgesError("GitLab accepts only approvals without a body or inline comments", {
+      status: 501,
+      platform: "gitlab",
+    });
+  }
+}
+
+export function assertReviewInput(input: CreatePullRequestReviewInput, platform?: string): void {
+  if (!REVIEW_EVENTS.includes(input.event)) {
+    throw new ForgesError('Review event must be "approve", "request_changes" or "comment"', {
+      status: 400,
+      platform,
+    });
+  }
+  if (input.body !== undefined && typeof input.body !== "string") {
+    throw new ForgesError("Review body must be a string", { status: 400, platform });
+  }
+  assertReviewComments(input.comments, platform);
+  if (platform === "gitlab") return assertGitLabApproval(input);
+  if (input.event !== "approve" && !isText(input.body)) {
+    throw new ForgesError("A comment or request for changes needs a review body", {
       status: 400,
       platform,
     });

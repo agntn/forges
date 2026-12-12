@@ -37,6 +37,110 @@ describe.each([
   ["github", GitHubProvider],
   ["gitea", GiteaProvider],
 ] as const)("%s single review", (platform, Constructor) => {
+  const pull = { owner: "owner", repo: "repo", number: 5 };
+
+  it("submits an approval rather than saving a pending review", async () => {
+    mocks.client.mockResolvedValue({ ...rawReview, body: "" });
+    const result = await new Constructor({ token: "t" }).pullRequests.createReview(pull, {
+      event: "approve",
+    });
+    expect(result).toMatchObject({ id: "123", state: "approved", revision: "abc123" });
+    expect(mocks.client.mock.calls).toEqual([
+      [
+        "/repos/owner/repo/pulls/5/reviews",
+        {
+          method: "POST",
+          body: { event: platform === "github" ? "APPROVE" : "APPROVED" },
+        },
+      ],
+    ]);
+  });
+
+  it("sends both sides of the diff with one verdict", async () => {
+    const comments = [
+      { path: "a.ts", line: 7, body: "Keep this.", side: "left" as const },
+      { path: "a.ts", line: 9, body: "Remove this." },
+    ];
+    mocks.client.mockResolvedValue({ ...rawReview, state: "CHANGES_REQUESTED" });
+    const review = await new Constructor({ token: "t" }).pullRequests.createReview(pull, {
+      event: "request_changes",
+      body,
+      comments,
+    });
+    expect(review.state).toBe("changes_requested");
+    expect(mocks.client.mock.calls).toEqual([
+      [
+        "/repos/owner/repo/pulls/5/reviews",
+        {
+          method: "POST",
+          body: {
+            event: "REQUEST_CHANGES",
+            body,
+            comments:
+              platform === "github"
+                ? [
+                    { path: "a.ts", line: 7, side: "LEFT", body: "Keep this." },
+                    { path: "a.ts", line: 9, side: "RIGHT", body: "Remove this." },
+                  ]
+                : [
+                    { path: "a.ts", old_position: 7, body: "Keep this." },
+                    { path: "a.ts", new_position: 9, body: "Remove this." },
+                  ],
+          },
+        },
+      ],
+    ]);
+  });
+
+  it("keeps a range intact or refuses it before posting", async () => {
+    mocks.client.mockResolvedValue({ ...rawReview, state: "COMMENTED" });
+    const review = new Constructor({ token: "t" }).pullRequests.createReview(pull, {
+      event: "comment",
+      body,
+      comments: [{ path: "a.ts", startLine: 3, line: 5, side: "left", body }],
+    });
+    if (platform === "gitea") {
+      await expect(review).rejects.toMatchObject({ status: 501 });
+      expect(mocks.client).not.toHaveBeenCalled();
+      return;
+    }
+    await expect(review).resolves.toMatchObject({ state: "commented" });
+    expect(mocks.client).toHaveBeenCalledWith("/repos/owner/repo/pulls/5/reviews", {
+      method: "POST",
+      body: {
+        event: "COMMENT",
+        body,
+        comments: [
+          { path: "a.ts", start_line: 3, start_side: "LEFT", line: 5, side: "LEFT", body },
+        ],
+      },
+    });
+  });
+
+  it("rejects a bad verdict or a misplaced comment before posting", async () => {
+    const provider = new Constructor({ token: "t" });
+    const comment = { path: "a.ts", line: 1, body };
+    for (const input of [
+      { event: "pending" },
+      { event: "request_changes", body: " " },
+      { event: "comment", comments: [comment] },
+      ...[
+        { line: 0 },
+        { line: 2.5 },
+        { side: "other" },
+        { startLine: 1 },
+        { path: "" },
+        { body: " " },
+      ].map((change) => ({ event: "approve", comments: [{ ...comment, ...change }] })),
+      { event: "approve", comments: Array.from({ length: 51 }, () => comment) },
+    ]) {
+      await expect(provider.pullRequests.createReview(pull, input as never)).rejects.toMatchObject({
+        status: 400,
+      });
+    }
+    expect(mocks.client).not.toHaveBeenCalled();
+  });
+
   it("reads the complete review and refreshes a later dismissal", async () => {
     const provider = new Constructor({ token: "" });
     mocks.client.mockResolvedValueOnce(rawReview).mockResolvedValueOnce({
@@ -97,6 +201,62 @@ describe.each([
         { reviewId: "123" },
       ),
     ).rejects.toMatchObject({ status: 501, platform });
+  });
+});
+
+describe("GitLab review submission", () => {
+  const pull = { owner: "owner", repo: "repo", number: 5 };
+  it("returns the caller's approval even when someone else comes last", async () => {
+    const user = { id: 8, username: "caller" };
+    mocks.client
+      .mockResolvedValueOnce({ id: 22 })
+      .mockResolvedValueOnce(user)
+      .mockResolvedValueOnce({
+        approved_by: [
+          { user, approved_at: rawReview.submitted_at },
+          { user: { id: 9, username: "other" } },
+        ],
+      });
+    const provider = new GitLabProvider({ token: "t" });
+    await expect(
+      provider.pullRequests.createReview(pull, { event: "approve" }),
+    ).resolves.toMatchObject({
+      state: "approved",
+      id: "8",
+      author: { login: "caller" },
+      submittedAt: rawReview.submitted_at,
+    });
+    expect(mocks.client).toHaveBeenLastCalledWith("/projects/22/merge_requests/5/approve", {
+      method: "POST",
+    });
+  });
+
+  it("does not claim someone else's approval when the response omits ours", async () => {
+    mocks.client
+      .mockResolvedValueOnce({ id: 22 })
+      .mockResolvedValueOnce({ id: 8 })
+      .mockResolvedValueOnce({ approved_by: [{ user: { id: 9, username: "other" } }] });
+    const provider = new GitLabProvider({ token: "t" });
+    await expect(provider.pullRequests.createReview(pull, { event: "approve" })).rejects.toThrow(
+      "Check the merge request before retrying",
+    );
+    expect(mocks.client).toHaveBeenCalledTimes(3);
+  });
+
+  it("never drops text or changes a verdict to make it fit an approval", async () => {
+    const provider = new GitLabProvider({ token: "t" });
+    for (const event of ["comment", "request_changes", "approve"] as const) {
+      await expect(provider.pullRequests.createReview(pull, { event, body })).rejects.toMatchObject(
+        { status: 501 },
+      );
+    }
+    await expect(
+      provider.pullRequests.createReview(pull, {
+        event: "approve",
+        comments: [{ path: "a.ts", line: 1, body }],
+      }),
+    ).rejects.toMatchObject({ status: 501 });
+    expect(mocks.client).not.toHaveBeenCalled();
   });
 });
 

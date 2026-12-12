@@ -12,6 +12,7 @@ import {
   assertIssueUpdate,
   assertMergeInput,
   assertPullRequestUpdate,
+  assertReviewInput,
 } from "./update-input.ts";
 import {
   readChecks,
@@ -71,6 +72,7 @@ import type {
   CreateCommentInput,
   CreateIssueInput,
   CreatePullRequestInput,
+  CreatePullRequestReviewInput,
   CreateReleaseInput,
   Issue,
   IssueFields,
@@ -857,6 +859,10 @@ export interface GetPullRequestsParams extends RepositoryParams {
 export interface GetPullRequestReviewParams extends GetRepositoryItemParams {
   reviewId: string;
 }
+
+export type CreatePullRequestReviewParams = GetRepositoryItemParams &
+  AccountParams &
+  CreatePullRequestReviewInput;
 
 export type DismissPullRequestReviewParams = GetRepositoryItemParams &
   AccountParams &
@@ -2046,6 +2052,23 @@ export async function getPullRequestReview(
     reviewId: params.reviewId,
   });
   return result(review, { platform: params.platform });
+}
+
+export async function createPullRequestReview(
+  args: CreatePullRequestReviewParams,
+): Promise<ForgesToolResult<PullRequestReview>> {
+  const params = repositoryTarget(args);
+  const input: CreatePullRequestReviewInput = {
+    event: params.event,
+    body: params.body,
+    comments: params.comments,
+  };
+  assertReviewInput(input, params.platform);
+  return withCredentialOperation(params.platform, async () => {
+    const provider = await authenticatedProvider(params.platform, params.account);
+    const review = await provider.pullRequests.createReview(issueOf(params), input);
+    return result(review, { platform: params.platform });
+  });
 }
 
 export async function dismissPullRequestReview(

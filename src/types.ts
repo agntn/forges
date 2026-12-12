@@ -404,6 +404,29 @@ export interface PullRequestReview {
   url: string;
 }
 
+/** What a submitted review does to the pull request. */
+export type PullRequestReviewEvent = "approve" | "request_changes" | "comment";
+
+/** One inline comment sent with a new review, on a line of the diff. */
+export interface PullRequestReviewCommentInput {
+  path: string;
+  /** Line in the file on `side`; the last line of a range. */
+  line: number;
+  /** `right`, the default, is the new file; `left` the old one. */
+  side?: "left" | "right";
+  /** First line of a multi-line comment, on the same side. */
+  startLine?: number;
+  body: string;
+}
+
+/** Input for submitting a pull request review. */
+export interface CreatePullRequestReviewInput {
+  event: PullRequestReviewEvent;
+  /** Only an approval can go without a summary, even with inline comments. */
+  body?: string;
+  comments?: PullRequestReviewCommentInput[];
+}
+
 /** Input for dismissing a pull request review. */
 export interface DismissPullRequestReviewInput {
   /** Review id from `listReviews`, not an inline comment id. */
@@ -1195,6 +1218,11 @@ export interface PullRequestResource {
     options?: ListPullRequestReviewsOptions,
   ): Promise<PageResult<PullRequestReview>>;
   getReview(pullRequest: IssueRef, review: { reviewId: string }): Promise<PullRequestReview>;
+  /** Submits a review that approves, requests changes or only comments. */
+  createReview(
+    pullRequest: IssueRef,
+    input: CreatePullRequestReviewInput,
+  ): Promise<PullRequestReview>;
   /** Dismisses one review so its verdict stops counting. */
   dismissReview(
     pullRequest: IssueRef,

@@ -12,6 +12,7 @@ import {
   assertIssueUpdate,
   assertMergeInput,
   assertPullRequestUpdate,
+  assertReviewInput,
 } from "./update-input.ts";
 import { assertIssueMetadata, hasIssueMetadata, quoted } from "./issue-fields.ts";
 import { searchFile } from "./file-search.ts";
@@ -73,6 +74,7 @@ import type {
   ListTagsOptions,
   ListThreadOptions,
   MergePullRequestInput,
+  CreatePullRequestReviewInput,
   DismissPullRequestReviewInput,
   Owner,
   PageResult,
@@ -862,6 +864,12 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
         assertInput(review, { call: "pullRequests.getReview", shape: { reviewId: "string" } });
         return this.getPullRequestReview(pull, { reviewId: review.reviewId });
       },
+      createReview: async (pull, input) => {
+        this.#assertIssue(pull, "pullRequests.createReview");
+        assertInput(input, { call: "pullRequests.createReview", shape: { event: "string" } });
+        assertReviewInput(input, this.#platform);
+        return this.createPullRequestReview(pull, input);
+      },
       dismissReview: async (pull, input) => {
         this.#assertIssue(pull, "pullRequests.dismissReview");
         assertInput(input, {
@@ -1373,6 +1381,12 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     _review: { reviewId: string },
   ): Promise<PullRequestReview> {
     return this.#unsupported("Individual pull request reviews are not supported by this provider");
+  }
+  protected createPullRequestReview(
+    _pull: IssueRef,
+    _input: CreatePullRequestReviewInput,
+  ): Promise<PullRequestReview> {
+    return this.#unsupported("Submitting pull request reviews is not supported by this provider");
   }
   protected dismissPullRequestReview(
     _pull: IssueRef,

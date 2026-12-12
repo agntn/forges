@@ -60,6 +60,7 @@ const mocks = vi.hoisted(() => {
     listChecks: vi.fn(),
     listReviews: vi.fn(),
     getReview: vi.fn(),
+    createReview: vi.fn(),
     dismissReview: vi.fn(),
     search: vi.fn(),
     searchGlobal: vi.fn(),
@@ -161,6 +162,7 @@ const toolNames = [
   "forges_pull_requests_checks",
   "forges_pull_requests_reviews",
   "forges_pull_requests_reviews_get",
+  "forges_pull_requests_reviews_create",
   "forges_pull_requests_reviews_dismiss",
   "forges_pull_requests_comments",
   "forges_pull_requests_comments_get",
@@ -204,6 +206,7 @@ const writingTools = new Set([
   "forges_pull_requests_create",
   "forges_pull_requests_update",
   "forges_pull_requests_merge",
+  "forges_pull_requests_reviews_create",
   "forges_pull_requests_reviews_dismiss",
   "forges_releases_create",
   "forges_releases_update",
@@ -336,6 +339,7 @@ describe("forges MCP server", () => {
           "forges_issues_comments_create",
           "forges_pull_requests_create",
           "forges_pull_requests_comments_create",
+          "forges_pull_requests_reviews_create",
           "forges_releases_create",
           "forges_threads_reply",
           "forges_auth_reload",
@@ -1577,6 +1581,42 @@ describe("forges MCP server", () => {
       { reviewId: review.id },
     );
     expect(JSON.parse(text(full.content))).toEqual({ platform: "github", result: review });
+  });
+
+  it("submits a review and its inline comments together and rejects invalid ranges", async () => {
+    const input = {
+      event: "comment",
+      body: "One question.",
+      comments: [{ path: "src/index.ts", startLine: 3, line: 5, side: "right", body: "Why?" }],
+    };
+    const review = {
+      id: "77",
+      state: "commented",
+      body: input.body,
+      author: { login: "reviewer" },
+      revision: "abc123",
+      submittedAt: "2026-12-02T10:00:00Z",
+      url: "https://github.com/agntn/forges/pull/107#pullrequestreview-77",
+    };
+    mocks.pullRequests.createReview.mockResolvedValue(review);
+    const client = await connectTestClient();
+    const name = "forges_pull_requests_reviews_create";
+    const args = { repo: "agntn/forges", number: 107, ...input };
+    const response = await client.callTool({ name, arguments: args });
+
+    expect(mocks.pullRequests.createReview).toHaveBeenCalledWith(
+      { owner: "agntn", repo: "forges", number: 107 },
+      input,
+    );
+    expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: review });
+
+    const invalid = await client.callTool({
+      name,
+      arguments: { ...args, comments: [{ ...input.comments[0], startLine: 5 }] },
+    });
+    expect(invalid.isError).toBe(true);
+    expect(text(invalid.content)).toContain("startLine");
+    expect(mocks.pullRequests.createReview).toHaveBeenCalledTimes(1);
   });
 
   it("dismisses a review by its id and refuses one without a message", async () => {

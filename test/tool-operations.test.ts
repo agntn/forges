@@ -23,6 +23,7 @@ import {
   updateIssue,
   updatePullRequest,
   mergePullRequest,
+  createPullRequestReview,
   dismissPullRequestReview,
   transferIssue,
 } from "../src/tool-operations.ts";
@@ -215,6 +216,11 @@ const mocks = vi.hoisted(() => {
             number,
             merged: true,
             mergedBy: { login },
+          })),
+          createReview: vi.fn(async () => ({
+            id: "77",
+            state: "approved",
+            author: { login },
           })),
           dismissReview: vi.fn(async (_pull: unknown, { reviewId }: { reviewId: string }) => ({
             id: reviewId,
@@ -445,6 +451,20 @@ describe("configured provider", () => {
     });
   });
 
+  it("submits an approval as the named account", async () => {
+    const review = await createPullRequestReview({
+      repo: "agntn/forges",
+      number: 5,
+      event: "approve",
+      account: "oritwoen",
+    });
+
+    expect(review.details.result).toMatchObject({
+      state: "approved",
+      author: { login: "oritwoen" },
+    });
+  });
+
   it("dismisses a review as the named account", async () => {
     const dismissed = await dismissPullRequestReview({
       repo: "agntn/forges",
@@ -505,6 +525,20 @@ describe("configured provider", () => {
     await expect(
       transferIssue({ repo: "agntn/chains", number: 106, targetRepo: "a/b/c" }),
     ).rejects.toThrow('Invalid repository "a/b/c"');
+
+    expect(mocks.resolveToken).not.toHaveBeenCalled();
+    expect(mocks.createProvider).not.toHaveBeenCalled();
+  });
+
+  it("refuses a review without its required body before resolving credentials", async () => {
+    await expect(
+      createPullRequestReview({
+        repo: "agntn/forges",
+        number: 5,
+        event: "comment",
+        comments: [{ path: "index.ts", line: 2, body: "Why?" }],
+      }),
+    ).rejects.toThrow("needs a review body");
 
     expect(mocks.resolveToken).not.toHaveBeenCalled();
     expect(mocks.createProvider).not.toHaveBeenCalled();

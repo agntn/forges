@@ -2,7 +2,8 @@ import { Type, type TObject, type TProperties, type TSchema } from "@agntn/tools
 import { MAX_BATCH_ITEMS } from "./batch.ts";
 import { DEFAULT_WINDOW_CHARS, MAX_BODY_PREVIEW_CHARS, MAX_WINDOW_CHARS } from "./text-window.ts";
 import { THREAD_EVENT_KINDS } from "./thread-event.ts";
-import type { ThreadEventKind } from "./types.ts";
+import type { PullRequestReviewEvent, ThreadEventKind } from "./types.ts";
+import { MAX_REVIEW_COMMENTS } from "./update-input.ts";
 
 /** The platforms every tool surface accepts, re-exported from `src/tool-operations.ts`. */
 export type ForgesPlatform =
@@ -654,6 +655,47 @@ export function forgesToolSchemas() {
     number,
     reviewId: Type.String({ description: "Review id returned by the reviews list", minLength: 1 }),
   });
+  const createPullRequestReviewParameters = closed({
+    platform,
+    owner,
+    repo,
+    number,
+    event: Type.Unsafe<PullRequestReviewEvent>({
+      type: "string",
+      enum: ["approve", "request_changes", "comment"],
+      description: "Review verdict. A comment neither approves nor requests changes.",
+    }),
+    body: Type.Optional(
+      Type.String({ description: "Review text, required for comment and request_changes" }),
+    ),
+    comments: Type.Optional(
+      Type.Array(
+        closed({
+          path: Type.String({ description: "File path from the diff", minLength: 1 }),
+          line: Type.Integer({ description: "File line, the last in a range", minimum: 1 }),
+          side: Type.Optional(
+            Type.Unsafe<"left" | "right">({
+              type: "string",
+              enum: ["left", "right"],
+              description: "right for the new file (default), left for the old one",
+            }),
+          ),
+          startLine: Type.Optional(
+            Type.Integer({
+              description: "First line of a range on the same side, before line (GitHub only)",
+              minimum: 1,
+            }),
+          ),
+          body: Type.String({ description: "Inline comment text", minLength: 1 }),
+        }),
+        {
+          description: `Up to ${MAX_REVIEW_COMMENTS} inline comments to submit with the review`,
+          maxItems: MAX_REVIEW_COMMENTS,
+        },
+      ),
+    ),
+    account,
+  });
   const dismissPullRequestReviewParameters = closed({
     platform,
     owner,
@@ -1192,6 +1234,7 @@ export function forgesToolSchemas() {
     listPullRequestChecksParameters,
     listPullRequestReviewsParameters,
     pullRequestReviewParameters,
+    createPullRequestReviewParameters,
     dismissPullRequestReviewParameters,
     commentParameters,
     listReactionsParameters,

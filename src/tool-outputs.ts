@@ -223,6 +223,7 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_pull_requests_checks: anyPage,
     forges_pull_requests_reviews: anyPage,
     forges_pull_requests_reviews_get: anything,
+    forges_pull_requests_reviews_create: answer(review),
     forges_pull_requests_reviews_dismiss: answer(review),
     forges_pull_requests_comments: anyPage,
     forges_pull_requests_comments_get: anything,
