@@ -281,7 +281,8 @@ async function assertCliStaysLight(root) {
   const recorded = stderr.match(/@loaded (\[.*\])/u);
   assert(recorded, "the load hook reported nothing");
   const urls = JSON.parse(recorded[1]);
-  const sdk = urls.filter((url) => url.includes("@modelcontextprotocol"));
+  /* pnpm names a store folder after its peers, so `@agntn+tools@…_@modelcontextprotocol+sdk@…` is no SDK load. */
+  const sdk = urls.filter((url) => url.includes("/node_modules/@modelcontextprotocol/"));
   assert.deepEqual(sdk, [], "forges --help must not load the MCP SDK");
   for (const entry of ["dist/mcp.mjs", "dist/tool-operations.mjs"]) {
     const url = pathToFileURL(join(root, entry)).href;
