@@ -6,33 +6,20 @@
  * - Git reads go through the public mirror at api.tangled.org, one tree level at a time
  */
 
-import {
-  NotFoundError as ForgeNotFoundError,
-  type Comparison,
-  type ForgeProvider as Forge,
-  type Repo,
-  type RepoRef as ForgeRepoRef,
-  type TreeEntry,
-} from "forges";
+import type { Comparison, ForgeProvider as Forge, Repo } from "forges";
 import { tangled } from "forges/tangled";
 
-import { ForgeBackedProvider, type ForgeOptions } from "./forge.ts";
+import type { ForgeOptions } from "./forge.ts";
+import { ForgeTreeProvider } from "./forge-tree.ts";
 import {
   changedFileFromModel,
   commitSummaryFromModel,
   repositoryFromModel,
 } from "./forge-model.ts";
-import { ForgesError, NotFoundError, normalizeError } from "../errors.ts";
+import { ForgesError, normalizeError } from "../errors.ts";
 import { slicePage } from "../pagination.ts";
 import { assertProviderConfig, password } from "../provider-config.ts";
 import type { ContinuedPage, Numbered, Positioned, WithPage } from "../provider.ts";
-import {
-  assertContinuationRef,
-  assertFileSize,
-  buildRepositoryFileFromBytes,
-  isCommitSha,
-  unreadableEntry,
-} from "../repository-contents.ts";
 import type {
   CommitComparison,
   CommitSummary,
@@ -41,31 +28,12 @@ import type {
   ProviderConfig,
   RepoRef,
   Repository,
-  RepositoryContents,
-  RepositoryContentsOptions,
-  RepositoryEntry,
 } from "../types.ts";
 
 const PLATFORM = "tangled";
 
-/** One path of a repository at one commit. */
-type TreeAt = Readonly<{ repo: ForgeRepoRef; sha: string; path: string }>;
-
-function noPath(path: string): NotFoundError {
-  return new NotFoundError(`No file or directory at ${path}`, { platform: PLATFORM });
-}
-
-function entryOf(entry: Readonly<TreeEntry>): RepositoryEntry {
-  return {
-    name: entry.path.slice(entry.path.lastIndexOf("/") + 1),
-    path: entry.path,
-    type: entry.type,
-    size: entry.size ?? null,
-  };
-}
-
-/** Tangled on the shared `forges` mapping, plus repository contents and comparisons. */
-export class TangledProvider extends ForgeBackedProvider {
+/** Tangled reads Git through its public mirror. */
+export class TangledProvider extends ForgeTreeProvider {
   readonly #identifier: string | undefined;
 
   /**
@@ -136,54 +104,6 @@ export class TangledProvider extends ForgeBackedProvider {
       );
     }
     return super.listCommits(repo, options);
-  }
-
-  /** A directory or a file, both read at one commit. */
-  protected override async readRepositoryContents(
-    ref: RepoRef,
-    { path, ...options }: RepositoryContentsOptions & { path: string },
-  ): Promise<RepositoryContents> {
-    try {
-      return await this.forgeCall(async (forge) => {
-        const repo = this.repoRef(forge, ref);
-        const sha = isCommitSha(options.ref)
-          ? options.ref
-          : await forge.contents.resolveRef(repo, options.ref ?? "HEAD");
-        assertContinuationRef(options, sha);
-        const at = { repo, sha };
-        const entry = path === "" ? undefined : await this.#entry(forge, { ...at, path });
-        if (entry === undefined || entry.type === "directory") {
-          const entries = await this.#entries(forge, { ...at, path });
-          return { type: "directory", path, sha, entries, entriesComplete: true };
-        }
-        if (entry.type !== "file") throw unreadableEntry(path, entry.type);
-        assertFileSize(path, entry.size ?? 0);
-        const file = await forge.contents.getFile(repo, path, { ref: sha, as: "binary" });
-        return buildRepositoryFileFromBytes(
-          { path, sha, bytes: file.content as Uint8Array },
-          options,
-        );
-      });
-    } catch (error) {
-      throw normalizeError(error, PLATFORM);
-    }
-  }
-
-  /** One level of a directory; the mirror never lists deeper. */
-  async #entries(forge: Forge, at: TreeAt): Promise<RepositoryEntry[]> {
-    const page = await forge.contents.tree(at.repo, { ref: at.sha, path: at.path }).page();
-    return page.items.map(entryOf);
-  }
-
-  /** The path as its parent lists it, size included. */
-  async #entry(forge: Forge, at: TreeAt): Promise<RepositoryEntry> {
-    const parent = at.path.includes("/") ? at.path.slice(0, at.path.lastIndexOf("/")) : "";
-    const entries = await this.#entries(forge, { ...at, path: parent }).catch((error: unknown) => {
-      throw error instanceof ForgeNotFoundError ? noPath(at.path) : error;
-    });
-    const entry = entries.find((candidate) => candidate.path === at.path);
-    if (entry === undefined) throw noPath(at.path);
-    return entry;
   }
 
   /** The range comes from `format-patch`, which only knows the head side. */

@@ -288,10 +288,11 @@ export abstract class ForgeBackedProvider<
 
   /** A verb the forge lacks is a 501, and without a token that may be the reason. */
   #failure(error: unknown): ForgesError {
-    if (isUnsupported(error)) {
+    const readOnly = error instanceof Error && error.name === "ReadOnlyError";
+    if (readOnly || isUnsupported(error)) {
       const { message } = error as Error;
       const reason =
-        this.#token === "" && !isAbsent(message)
+        !readOnly && this.#token === "" && !isAbsent(message)
           ? `${message} without a token; pass one if this forge serves it to signed-in accounts only`
           : message;
       return new ForgesError(reason, {

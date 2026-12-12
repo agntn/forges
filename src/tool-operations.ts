@@ -143,6 +143,7 @@ const baseUrlEnvByPlatform: Record<ForgesPlatform, string> = {
   "azure-devops": "FORGES_AZURE_DEVOPS_BASE_URL",
   gitcafe: "FORGES_GITCAFE_BASE_URL",
   pushin: "FORGES_PUSHIN_BASE_URL",
+  sourcehut: "FORGES_SOURCEHUT_BASE_URL",
   tangled: "FORGES_TANGLED_BASE_URL",
   artifacts: "FORGES_ARTIFACTS_BASE_URL",
 };
@@ -188,6 +189,7 @@ const DEFAULT_API_HOSTS = [
   "dev.azure.com",
   "git.cafe",
   "pushin.eu",
+  "sr.ht",
   "tangled.org",
   "api.cloudflare.com",
 ] as const;
@@ -278,6 +280,7 @@ const credentialSetup: Record<ForgesPlatform, Readonly<{ variable: string; login
   "azure-devops": { variable: "AZURE_DEVOPS_EXT_PAT", login: "az devops login" },
   gitcafe: { variable: "CAFE_TOKEN", login: "cafe auth login" },
   pushin: { variable: "PUSHIN_TOKEN", login: "pun login" },
+  sourcehut: { variable: "SRHT_TOKEN", login: "hut init" },
   tangled: { variable: "TANGLED_HANDLE with TANGLED_PASSWORD, an app password" },
   artifacts: {
     variable: "CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID",
@@ -293,6 +296,7 @@ const loginCli = {
   "azure-devops": "az devops",
   gitcafe: "cafe",
   pushin: "pun",
+  sourcehut: "hut",
 } satisfies Record<
   Exclude<ForgesPlatform, "artifacts" | "bitbucket" | "gitee" | "tangled">,
   string

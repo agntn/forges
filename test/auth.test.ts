@@ -32,6 +32,7 @@ const TOKEN_VARIABLES = [
   "PUSHIN_TOKEN",
   "PUSHIN_URL",
   "PUN_CONFIG_DIR",
+  "SRHT_TOKEN",
   "TANGLED_HANDLE",
   "TANGLED_PASSWORD",
   "TANGLED_PDS_URL",
@@ -46,9 +47,9 @@ function cli(name: string, script: string): void {
   chmodSync(path, 0o755);
 }
 
-/** Write a file under the XDG config directory the lookup reads. */
-function config(path: string, content: string): void {
-  const file = join(home, "config", path);
+/** Write a CLI config under the test home. */
+function config(path: string, content: string, directory = join(home, "config")): void {
+  const file = join(directory, path);
   mkdirSync(join(file, ".."), { recursive: true });
   writeFileSync(file, content);
 }
@@ -194,6 +195,29 @@ describe("resolveToken", () => {
       token: "pun_env",
       source: "env",
       origin: "PUSHIN_TOKEN",
+    });
+  });
+
+  it("prefers SRHT_TOKEN to the hut login for the selected instance", () => {
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("APPDATA", join(home, "config"));
+    config(
+      "hut/config",
+      "instance sr.ht {\n  access-token saved\n}\n",
+      process.platform === "darwin" ? join(home, "Library", "Application Support") : undefined,
+    );
+    expect(resolveToken("sourcehut", { baseURL: "https://sr.ht" })).toEqual({
+      token: "saved",
+      source: "config",
+      origin: "hut config",
+    });
+    expect(resolveToken("sourcehut", { baseURL: "https://other.example" })).toBeNull();
+
+    vi.stubEnv("SRHT_TOKEN", "env-token");
+    expect(resolveToken("sourcehut")).toEqual({
+      token: "env-token",
+      source: "env",
+      origin: "SRHT_TOKEN",
     });
   });
 

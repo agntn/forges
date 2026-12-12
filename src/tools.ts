@@ -210,8 +210,8 @@ function defineTools(): ToolDefinition[] {
       name: "forges_code_search",
       title: forgeToolTitle("forges_code_search", "Search Repository Code"),
       description:
-        "Search code across repositories, optionally scoped to an owner or one repository. Results contain normalized repository names, paths, and web URLs. Results are paged, and incomplete says whether the search is known to be partial. GitLab requires authentication, and its global or group code search requires Premium or Ultimate with advanced or exact code search. Gitea, Forgejo, and GitHub-compatible hosts without the endpoint return an explicit unsupported error.",
-      snippet: "Search repository code on GitHub or GitLab.",
+        "Search code across repositories, optionally scoped to an owner or one repository. SourceHut needs a token and a single ~owner/repo. Results contain normalized repository names, paths, and web URLs. Results are paged, and incomplete says whether the search is known to be partial. GitLab requires authentication, and its global or group code search requires Premium or Ultimate with advanced or exact code search. Gitea, Forgejo, and GitHub-compatible hosts without the endpoint return an explicit unsupported error.",
+      snippet: "Search repository code on GitHub, GitLab or SourceHut.",
       ...effect("forges_code_search"),
       input: schemas.codeSearchParameters,
       execute: (args, { signal }) => call(signal, (operations) => operations.searchCode(args)),

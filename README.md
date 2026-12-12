@@ -15,7 +15,7 @@ Docs and an explorer for the same calls: [forges.agntn.dev](https://forges.agntn
 
 ## ✨ Features
 
-- 🧩 **One `Provider` for every forge.** GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled and GitBucket. Same `repos.get`, same `PullRequest`, same `Thread`.
+- 🧩 **One `Provider` for every forge.** GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket and SourceHut. Same `repos.get`, same `PullRequest`, same `Thread`.
 - 🔑 **It finds the token.** Explicit value, then env, then `gh` or `glab`, then the CLI config file. First hit wins.
 - 📦 **Loads one platform.** `createProvider("github")` is async. It imports GitHub and leaves GitLab on disk.
 - 🆔 **IDs are strings.** Even when the API sent a number. A count the forge withholds is missing, not `0`.
@@ -153,6 +153,7 @@ Replace the sample `mergeCommit` with the forge's actual merge or squash SHA for
 | [Tangled](https://forges.agntn.dev/platforms/tangled)                | `tangled`            | atproto app password    | none                          | none                               |
 | [GitBucket](https://forges.agntn.dev/platforms/gitbucket)            | `github` + `baseURL` | `Authorization: token`  | none                          | none                               |
 | [Cloudflare Artifacts](https://forges.agntn.dev/platforms/artifacts) | `artifacts`          | `Authorization: Bearer` | none                          | none                               |
+| [SourceHut](https://forges.agntn.dev/platforms/sourcehut)            | `sourcehut`          | `Bearer`                | none                          | one repository                     |
 
 Code search on Gitea is a 501, not an empty page. Host pages: [Platforms](https://forges.agntn.dev/platforms).
 

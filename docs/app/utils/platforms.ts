@@ -11,7 +11,8 @@ export interface PlatformInfo {
     | "gitcafe"
     | "pushin"
     | "tangled"
-    | "artifacts";
+    | "artifacts"
+    | "sourcehut";
   /** Page slug. GitBucket rides on the GitHub provider, Forgejo on Gitea. */
   readonly slug: string;
   readonly label: string;
@@ -232,6 +233,24 @@ export const PLATFORMS: readonly PlatformInfo[] = [
     templates: "none",
     to: "/platforms/artifacts",
   },
+  {
+    key: "sourcehut",
+    slug: "sourcehut",
+    label: "SourceHut",
+    icon: "i-lucide-mail",
+    blurb:
+      "Patches arrive by email. Give pullRequests.list the mailing list name, or you'll be checking the wrong inbox.",
+    host: "sr.ht",
+    envVars: ["SRHT_TOKEN"],
+    cli: "hut init",
+    configFile: "~/.config/hut/config",
+    authHeader: "Authorization: Bearer",
+    anonymousReads: "none, even public repositories need a token",
+    threads: "none, email replies are pull request comments",
+    codeSearch: "one repository at a time",
+    templates: "none",
+    to: "/platforms/sourcehut",
+  },
 ];
 
 /** One row per provider class; GitBucket rides on the GitHub row. */
@@ -240,9 +259,16 @@ export const PROVIDER_PLATFORMS = PLATFORMS.filter((platform) => platform.slug =
 /** What the docs worker reads; the rest want a token or an account it doesn't hold. */
 export const EXPLORER_PLATFORMS = PROVIDER_PLATFORMS.filter(
   (platform) =>
-    !["artifacts", "bitbucket", "gitee", "azure-devops", "gitcafe", "pushin", "tangled"].includes(
-      platform.key,
-    ),
+    ![
+      "artifacts",
+      "bitbucket",
+      "gitee",
+      "azure-devops",
+      "gitcafe",
+      "pushin",
+      "tangled",
+      "sourcehut",
+    ].includes(platform.key),
 );
 
 const BY_SLUG = new Map(PLATFORMS.map((platform) => [platform.slug, platform]));

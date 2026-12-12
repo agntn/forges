@@ -20,6 +20,7 @@ import { resolve as resolveGitee } from "@agntn/credentials/gitee";
 import { resolve as resolveGitHub } from "@agntn/credentials/github";
 import { resolve as resolveGitLab } from "@agntn/credentials/gitlab";
 import { resolve as resolvePushin } from "@agntn/credentials/pushin";
+import { resolve as resolveSourcehut } from "@agntn/credentials/sourcehut";
 import { resolve as resolveTangledLogin } from "@agntn/credentials/tangled";
 import { CredentialsError } from "@agntn/credentials";
 import type { CloudflareCredential, CloudflareOptions } from "@agntn/credentials/cloudflare";
@@ -34,6 +35,7 @@ export type Platform =
   | "azure-devops"
   | "gitcafe"
   | "pushin"
+  | "sourcehut"
   | "tangled";
 
 export interface AuthResult {
@@ -56,6 +58,7 @@ const resolvers = {
   "azure-devops": resolveAzureDevOps,
   gitcafe: resolveGitCafe,
   pushin: resolvePushin,
+  sourcehut: resolveSourcehut,
   tangled: resolveTangled,
 } satisfies Record<Platform, unknown>;
 

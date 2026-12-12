@@ -29,9 +29,9 @@ const { copied, copy } = useCopied();
 
       <h1 class="hero-title">One API. <span>Every forge.</span></h1>
       <p class="hero-lead">
-        GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled and
-        GitBucket behind one TypeScript provider. Repositories, issues, pull requests, review
-        threads, commits and CI come back in the same shape, and the token is found for you.
+        GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled,
+        GitBucket and SourceHut behind one TypeScript provider. Repositories, issues, pull requests,
+        review threads, commits and CI come back in the same shape, and the token is found for you.
         Library, MCP server or Pi extension, your pick.
       </p>
 

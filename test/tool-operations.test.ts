@@ -898,6 +898,16 @@ describe("configured provider", () => {
     );
   });
 
+  it("points a Sourcehut user at SRHT_TOKEN or hut init", async () => {
+    mocks.credentialToken.current = null;
+
+    await expect(
+      createIssueComment({ platform: "sourcehut", repo: "~alice/project", number: 1, body: "hi" }),
+    ).rejects.toThrow(
+      "No auth token found for sourcehut. Set SRHT_TOKEN or log in with `hut init`.",
+    );
+  });
+
   it("points a Pushin user at PUSHIN_TOKEN or the pun login", async () => {
     mocks.credentialToken.current = null;
 

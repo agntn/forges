@@ -394,6 +394,7 @@ describe("forges MCP server", () => {
             "azure-devops",
             "gitcafe",
             "pushin",
+            "sourcehut",
             "tangled",
             "artifacts",
           ],
@@ -3037,12 +3038,12 @@ describe("forges MCP server", () => {
 
     const response = await client.callTool({
       name: "forges_repos_list",
-      arguments: { platform: "sourcehut", owner: "agntn" },
+      arguments: { platform: "unknown", owner: "agntn" },
     });
 
     expect(response.isError).toBe(true);
     expect(text(response.content)).toBe(
-      "Invalid arguments at /platform: must be one of github, gitlab, gitea, bitbucket, gitee, azure-devops, gitcafe, pushin, tangled, artifacts",
+      "Invalid arguments at /platform: must be one of github, gitlab, gitea, bitbucket, gitee, azure-devops, gitcafe, pushin, sourcehut, tangled, artifacts",
     );
     expect(mocks.createProvider).not.toHaveBeenCalled();
   });
