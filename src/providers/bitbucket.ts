@@ -13,7 +13,7 @@ import { bitbucket } from "forges/bitbucket";
 import { ForgeBackedProvider, type ForgeOptions } from "./forge.ts";
 import { encodePathSegment, normalizeApiBaseURL } from "./base-url.ts";
 import { ForgesError, NotFoundError, normalizeError } from "../errors.ts";
-import { assertProviderConfig } from "../provider-config.ts";
+import { assertProviderConfig, password } from "../provider-config.ts";
 import {
   assertContinuationRef,
   assertFileSize,
@@ -216,7 +216,8 @@ export class BitbucketProvider extends ForgeBackedProvider {
         fallbackBaseURL: "https://api.bitbucket.org/2.0",
         apiPath: "/2.0",
       }),
-      token: config.token ?? "",
+      token: config.username === undefined ? config.token : password(config.token, PLATFORM),
+      fetch: config.fetch,
     });
     this.#username = config.username;
   }
@@ -228,7 +229,7 @@ export class BitbucketProvider extends ForgeBackedProvider {
       ...options,
       auth:
         auth.type === "token" && this.#username !== undefined
-          ? { type: "basic", username: this.#username, password: auth.token }
+          ? { type: "basic", username: this.#username, password: password(auth.token, PLATFORM) }
           : auth,
     }) as Forge;
   }

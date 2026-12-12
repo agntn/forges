@@ -2,10 +2,35 @@ import { ForgesError } from "./errors.ts";
 import { quoted } from "./issue-fields.ts";
 import type { ProviderConfig } from "./types.ts";
 
+export function password(token: ProviderConfig["token"], platform: string): string {
+  if (typeof token === "function") {
+    throw new ForgesError(`${platform} needs a string for password authentication`, {
+      status: 400,
+      platform,
+    });
+  }
+  return token ?? "";
+}
+
+export async function currentToken(
+  resolve: () => string | Promise<string>,
+  platform: string,
+): Promise<string> {
+  const token = await resolve();
+  if (typeof token !== "string" || !token.trim()) {
+    throw new ForgesError("The token function must return a non-empty string", {
+      status: 400,
+      platform,
+    });
+  }
+  return token;
+}
+
 /** Every key a provider reads, held to `ProviderConfig` by `satisfies`. */
 const KNOWN_KEYS = {
   baseURL: true,
   token: true,
+  fetch: true,
   username: true,
   accountId: true,
   cache: true,

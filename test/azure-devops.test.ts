@@ -5,6 +5,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { createProvider } from "../src/index.ts";
 import { AzureDevOpsProvider } from "../src/providers/azure-devops.ts";
 import { AuthenticationError, NotFoundError } from "../src/errors.ts";
 
@@ -129,9 +130,20 @@ function provider(config: { baseURL?: string } = {}): AzureDevOpsProvider {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("AzureDevOpsProvider owners", () => {
+  it("discovers the organization without calling the token function", async () => {
+    vi.stubEnv("AZURE_DEVOPS_EXT__DEFAULTS_ORGANIZATION", ORG);
+    const token = vi.fn(() => "pat");
+    const fetch = serve(at(REPO, () => repository));
+    const azure = await createProvider("azure-devops", { token, fetch });
+    expect(token).not.toHaveBeenCalled();
+    await azure.repos.get({ owner: "public", repo: wiki.repo });
+    expect(calls(fetch)[0]?.url.pathname).toBe(new URL(REPO).pathname);
+  });
+
   it("reads organization/project as the owner", async () => {
     serve(at(REPO, () => repository));
 

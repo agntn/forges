@@ -24,7 +24,7 @@ import {
 } from "./forge-model.ts";
 import { ForgesError, NotFoundError, normalizeError } from "../errors.ts";
 import { slicePage } from "../pagination.ts";
-import { assertProviderConfig } from "../provider-config.ts";
+import { assertProviderConfig, password } from "../provider-config.ts";
 import type { ContinuedPage, Numbered, Positioned, WithPage } from "../provider.ts";
 import {
   assertContinuationRef,
@@ -84,7 +84,8 @@ export class TangledProvider extends ForgeBackedProvider {
     }
     super(PLATFORM, {
       apiBaseURL: (config.baseURL || "https://tangled.org").replace(/\/+$/, ""),
-      token: config.token ?? "",
+      token: password(config.token, PLATFORM),
+      fetch: config.fetch,
     });
     this.#identifier = config.username?.trim() || undefined;
   }
@@ -97,7 +98,7 @@ export class TangledProvider extends ForgeBackedProvider {
       ...options,
       auth:
         auth.type === "token" && identifier !== undefined
-          ? { type: "app_password", identifier, password: auth.token }
+          ? { type: "app_password", identifier, password: password(auth.token, PLATFORM) }
           : { type: "anonymous" },
     }) as Forge;
   }

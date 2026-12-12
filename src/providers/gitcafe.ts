@@ -106,7 +106,8 @@ export class GitCafeProvider extends ForgeBackedProvider {
         fallbackBaseURL: "https://git.cafe/api",
         apiPath: "/api",
       }),
-      token: config.token ?? "",
+      token: config.token,
+      fetch: config.fetch,
     });
   }
 

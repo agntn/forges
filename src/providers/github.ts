@@ -777,7 +777,7 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
   constructor(config: ProviderConfig) {
     assertProviderConfig(config, "github");
     const restBaseURL = config.baseURL || "https://api.github.com";
-    super("github", { apiBaseURL: restBaseURL, token: config.token ?? "" });
+    super("github", { apiBaseURL: restBaseURL, token: config.token, fetch: config.fetch });
 
     this.restBaseURL = restBaseURL;
     const token = config.token ?? "";

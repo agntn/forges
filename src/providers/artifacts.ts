@@ -12,10 +12,16 @@ import type { CloudflareCredential } from "@agntn/credentials/cloudflare";
 import { resolveCloudflareCredential } from "../auth.ts";
 import { cloudflareArtifacts } from "forges/cloudflare-artifacts";
 
-import { createForgeClient, credentialScope, forgeFetch, type HttpClient } from "../http.ts";
+import {
+  createForgeClient,
+  credentialScope,
+  forgeFetch,
+  providerFetch,
+  type HttpClient,
+} from "../http.ts";
 import { version } from "../version.ts";
 import { FetchError, ForgesError, NotFoundError, normalizeError } from "../errors.ts";
-import { assertProviderConfig } from "../provider-config.ts";
+import { assertProviderConfig, currentToken } from "../provider-config.ts";
 import {
   encodeApiResponsePathSegment,
   encodePathSegment,
@@ -153,8 +159,9 @@ function entryType(type: ArtifactsTreeEntry["type"]): RepositoryEntry["type"] {
 
 export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
   private readonly apiBaseURL: string;
-  private readonly token: string | undefined;
-  private readonly accountId: string | undefined;
+  private readonly token: ProviderConfig["token"];
+  readonly #transport: typeof forgeFetch;
+  private accountId: string | undefined;
   private client: HttpClient | undefined;
   private clientKey: string | undefined;
 
@@ -174,6 +181,7 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
       apiPath: "/client/v4",
     });
     this.token = config.token === "" ? undefined : config.token;
+    this.#transport = config.fetch ? providerFetch(config.fetch) : forgeFetch;
     this.accountId = config.accountId;
   }
 
@@ -552,19 +560,30 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
   }
 
   private async accountURL(): Promise<string> {
-    return this.accountBase((await this.credential()).accountId);
+    return this.accountBase(this.accountId || (await this.credential()).accountId);
   }
 
   private accountBase(accountId: string): string {
     return `${this.apiBaseURL.replace(/\/+$/u, "")}/accounts/${encodePathSegment(accountId, "Account id")}/artifacts`;
   }
 
-  private credential(refresh = false): Promise<CloudflareCredential> {
-    return resolveCloudflareCredential({ token: this.token, accountId: this.accountId, refresh });
+  private async credential(refresh = false): Promise<CloudflareCredential> {
+    const token =
+      typeof this.token === "function" ? await currentToken(this.token, PLATFORM) : this.token;
+    return resolveCloudflareCredential({ token, accountId: this.accountId, refresh });
   }
 
   /** One request under the account path, sent again once after a 401 on a cf session token. */
   private async withCredential<T>(send: (client: HttpClient) => Promise<T>): Promise<T> {
+    if (typeof this.token === "function") {
+      if (!this.accountId) {
+        const { accountId } = await this.credential();
+        this.accountId ||= accountId;
+      }
+      const resolve = this.token;
+      this.client ??= this.#createClient(this.accountId, () => currentToken(resolve, PLATFORM));
+      return send(this.client);
+    }
     const credential = await this.credential();
     try {
       return await send(this.clientFor(credential));
@@ -578,24 +597,28 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
 
   /** One client per token and account, rebuilt when a cf session token rolls over. */
   private clientFor(credential: CloudflareCredential): HttpClient {
-    const baseURL = this.accountBase(credential.accountId);
-    const key = `${baseURL}\n${credential.token}`;
+    const key = `${credential.accountId}\n${credential.token}`;
     if (this.client === undefined || this.clientKey !== key) {
-      const forge = cloudflareArtifacts({
-        accountId: credential.accountId,
-        baseUrl: this.apiBaseURL,
-        auth: { type: "token", token: credential.token },
-        userAgent: `forges/${version}`,
-        fetch: forgeFetch,
-      });
-      this.client = createForgeClient(() => Promise.resolve(forge), {
-        scope: credentialScope(baseURL, credential.token),
-        prefix: new URL(baseURL).pathname.slice(
-          new URL(this.apiBaseURL).pathname.replace(/\/+$/u, "").length,
-        ),
-      });
+      this.client = this.#createClient(credential.accountId, credential.token);
       this.clientKey = key;
     }
     return this.client;
+  }
+
+  #createClient(accountId: string, token: NonNullable<ProviderConfig["token"]>): HttpClient {
+    const baseURL = this.accountBase(accountId);
+    const forge = cloudflareArtifacts({
+      accountId,
+      baseUrl: this.apiBaseURL,
+      auth: { type: "token", token },
+      userAgent: `forges/${version}`,
+      fetch: this.#transport,
+    });
+    return createForgeClient(() => Promise.resolve(forge), {
+      scope: credentialScope(baseURL, typeof token === "function" ? crypto.randomUUID() : token),
+      prefix: new URL(baseURL).pathname.slice(
+        new URL(this.apiBaseURL).pathname.replace(/\/+$/u, "").length,
+      ),
+    });
   }
 }
