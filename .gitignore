@@ -13,3 +13,4 @@ docs/.wrangler
 docs/.nuxt
 docs/.output
 .vitest/
+.forges-packed-test-*/
