@@ -1,7 +1,7 @@
 ---
 seo:
   title: "@agntn/forges"
-  description: One TypeScript API over GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket and SourceHut. Repos, issues, pull requests, commits and CI in one shape.
+  description: Read repositories and pull requests with one TypeScript API across GitHub, GitLab, SourceHut and more. Try experimental support for Cursor Origin.
 ---
 
 ::landing-home

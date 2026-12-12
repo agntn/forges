@@ -15,7 +15,7 @@ import type {
 } from "../types.ts";
 import { ForgeBackedProvider } from "./forge.ts";
 
-type TreeAt = Readonly<{ repo: ForgeRepoRef; sha: string; path: string }>;
+export type TreeAt = Readonly<{ repo: ForgeRepoRef; sha: string; path: string; treeSha?: string }>;
 
 function entryOf(entry: Readonly<TreeEntry>): RepositoryEntry {
   return {
@@ -28,6 +28,10 @@ function entryOf(entry: Readonly<TreeEntry>): RepositoryEntry {
 
 /** A branch can move between the directory and file reads. */
 export abstract class ForgeTreeProvider extends ForgeBackedProvider {
+  protected treeEntries(forge: Forge, { repo, sha, path }: TreeAt): AsyncIterable<TreeEntry> {
+    return forge.contents.tree(repo, { ref: sha, path });
+  }
+
   protected override readRepositoryContents(
     ref: RepoRef,
     { path, ...options }: RepositoryContentsOptions & { path: string },
@@ -41,7 +45,8 @@ export abstract class ForgeTreeProvider extends ForgeBackedProvider {
       const entry = path === "" ? undefined : await this.#entry(forge, { repo, sha, path });
       if (entry === undefined || entry.type === "directory") {
         const entries: RepositoryEntry[] = [];
-        for await (const item of forge.contents.tree(repo, { ref: sha, path })) {
+        const tree = { repo, sha, path, treeSha: entry?.sha };
+        for await (const item of this.treeEntries(forge, tree)) {
           entries.push(entryOf(item));
         }
         return { type: "directory", path, sha, entries, entriesComplete: true };
@@ -59,7 +64,7 @@ export abstract class ForgeTreeProvider extends ForgeBackedProvider {
   async #entry(forge: Forge, { repo, sha, path }: TreeAt): Promise<TreeEntry> {
     const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     try {
-      for await (const entry of forge.contents.tree(repo, { ref: sha, path: parent })) {
+      for await (const entry of this.treeEntries(forge, { repo, sha, path: parent })) {
         if (entry.path === path) return entry;
       }
     } catch (error) {

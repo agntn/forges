@@ -1,12 +1,13 @@
 {
   "name": "@agntn/forges",
   "version": "0.7.3",
-  "description": "Unified Git Provider - single TypeScript API for GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, SourceHut, Tangled, GitBucket, and Cloudflare Artifacts",
+  "description": "Unified Git Provider - single TypeScript API for GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, SourceHut, Cursor Origin (experimental), Tangled, GitBucket, and Cloudflare Artifacts",
   "keywords": [
     "api",
     "azure-devops",
     "bitbucket",
     "cloudflare-artifacts",
+    "cursor-origin",
     "git",
     "gitbucket",
     "gitcafe",
@@ -96,6 +97,10 @@
     "./sourcehut": {
       "types": "./dist/sourcehut.d.mts",
       "import": "./dist/sourcehut.mjs"
+    },
+    "./cursor-origin": {
+      "types": "./dist/cursor-origin.d.mts",
+      "import": "./dist/cursor-origin.mjs"
     },
     "./tangled": {
       "types": "./dist/tangled.d.mts",

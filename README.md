@@ -15,11 +15,13 @@ Docs and an explorer for the same calls: [forges.agntn.dev](https://forges.agntn
 
 ## ✨ Features
 
-- 🧩 **One `Provider` for every forge.** GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket and SourceHut. Same `repos.get`, same `PullRequest`, same `Thread`.
+- 🧩 **One `Provider` for every forge.** Same `repos.get` on GitHub, GitLab
+  and Cursor Origin (experimental).
 - 🔑 **It finds the token.** Explicit value, then env, then `gh` or `glab`, then the CLI config file. First hit wins.
 - 📦 **Loads one platform.** `createProvider("github")` is async. It imports GitHub and leaves GitLab on disk.
 - 🆔 **IDs are strings.** Even when the API sent a number. A count the forge withholds is missing, not `0`.
-- 🫥 **Empty string is guest.** `{ token: "" }` is anonymous on purpose. Leave `token` out and you get `AuthenticationError`, not a quiet guest session.
+- 🫥 **Want to read as a guest?** Pass `{ token: "" }` on hosts that allow it.
+  Cursor Origin needs a token even for reads.
 - 🤖 **77 shared agent tools.** MCP, Pi, OMP and the AI SDK use the same definitions. The CLI exposes 72 tool commands, excluding the five `_many` tools.
 - 🚫 **Missing is 501.** Code search on Gitea is not an empty page. You get a `ForgesError` with status 501.
 - 🧭 **GitBucket is GitHub plus `baseURL`.** Forgejo and Codeberg are Gitea plus `baseURL`. Same class, different host.
@@ -154,6 +156,7 @@ Replace the sample `mergeCommit` with the forge's actual merge or squash SHA for
 | [GitBucket](https://forges.agntn.dev/platforms/gitbucket)            | `github` + `baseURL` | `Authorization: token`  | none                          | none                               |
 | [Cloudflare Artifacts](https://forges.agntn.dev/platforms/artifacts) | `artifacts`          | `Authorization: Bearer` | none                          | none                               |
 | [SourceHut](https://forges.agntn.dev/platforms/sourcehut)            | `sourcehut`          | `Bearer`                | none                          | one repository                     |
+| [Cursor Origin](https://forges.agntn.dev/platforms/cursor-origin)    | `cursor-origin`      | `Bearer`                | none                          | none                               |
 
 Code search on Gitea is a 501, not an empty page. Host pages: [Platforms](https://forges.agntn.dev/platforms).
 

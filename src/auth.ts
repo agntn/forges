@@ -14,6 +14,7 @@
 
 import { resolve as resolveAzureDevOps } from "@agntn/credentials/azure-devops";
 import { resolve as resolveBitbucket } from "@agntn/credentials/bitbucket";
+import { resolve as resolveCursorOrigin } from "@agntn/credentials/cursor-origin";
 import { resolve as resolveGitea } from "@agntn/credentials/gitea";
 import { resolve as resolveGitCafe } from "@agntn/credentials/gitcafe";
 import { resolve as resolveGitee } from "@agntn/credentials/gitee";
@@ -25,6 +26,7 @@ import { resolve as resolveTangledLogin } from "@agntn/credentials/tangled";
 import { CredentialsError } from "@agntn/credentials";
 import type { CloudflareCredential, CloudflareOptions } from "@agntn/credentials/cloudflare";
 import { AuthenticationError } from "./errors.ts";
+import { isCursorOriginBaseURL } from "../extensions/shared/cursor-origin.ts";
 
 export type Platform =
   | "github"
@@ -36,6 +38,7 @@ export type Platform =
   | "gitcafe"
   | "pushin"
   | "sourcehut"
+  | "cursor-origin"
   | "tangled";
 
 export interface AuthResult {
@@ -59,6 +62,7 @@ const resolvers = {
   gitcafe: resolveGitCafe,
   pushin: resolvePushin,
   sourcehut: resolveSourcehut,
+  "cursor-origin": resolveCursorOrigin,
   tangled: resolveTangled,
 } satisfies Record<Platform, unknown>;
 
@@ -91,6 +95,14 @@ export function resolveToken(
   platform: Platform,
   options?: { token?: string; baseURL?: string; account?: string; username?: string },
 ): AuthResult | null {
+  if (
+    platform === "cursor-origin" &&
+    options?.token === undefined &&
+    options?.baseURL &&
+    !isCursorOriginBaseURL(options.baseURL)
+  ) {
+    return null;
+  }
   return resolvers[platform](options);
 }
 

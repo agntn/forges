@@ -562,7 +562,8 @@ describe("Forges Pi extension", () => {
   });
 
   it("exposes only supported platforms and no credential or endpoint parameters", async () => {
-    const tool = requirePiTool(await registerPiTools(), "forges_repos_list");
+    const tools = await registerPiTools();
+    const tool = requirePiTool(tools, "forges_repos_list");
 
     expect(Value.Check(tool.parameters, { platform: "github", owner: "agntn" })).toBe(true);
     expect(Value.Check(tool.parameters, { platform: "bitbucket", owner: "atlassian" })).toBe(true);
@@ -578,7 +579,10 @@ describe("Forges Pi extension", () => {
     expect(Value.Check(tool.parameters, { platform: "artifacts", owner: "tools" })).toBe(true);
     expect(JSON.stringify(tool.parameters)).not.toMatch(/token|baseURL/u);
 
-    const issues = requirePiTool(await registerPiTools(), "forges_issues_list");
+    const origin = { platform: "cursor-origin", repo: "team/project" };
+    expect(Value.Check(requirePiTool(tools, "forges_repos_get").parameters, origin)).toBe(true);
+    expect(Value.Check(tool.parameters, { platform: origin.platform, owner: "team" })).toBe(false);
+    const issues = requirePiTool(tools, "forges_issues_list");
     expect(Value.Check(issues.parameters, { platform: "artifacts", repo: "tools/hidden" })).toBe(
       false,
     );
@@ -2390,8 +2394,12 @@ describe("Forges OMP extension", () => {
   });
 
   it("uses the injected OMP schema facade without credential or endpoint parameters", async () => {
-    const tool = requireOmpTool((await registerOmpTools()).tools, "forges_repos_list");
+    const { tools } = await registerOmpTools();
+    const tool = requireOmpTool(tools, "forges_repos_list");
 
+    const origin = { platform: "cursor-origin", repo: "team/project" };
+    expect(ompAccepts(requireOmpTool(tools, "forges_pull_requests_list"), origin)).toBe(true);
+    expect(ompAccepts(requireOmpTool(tools, "forges_issues_list"), origin)).toBe(false);
     expect(ompAccepts(tool, { platform: "gitea", owner: "agntn" })).toBe(true);
     expect(ompAccepts(tool, { platform: "bitbucket", owner: "atlassian" })).toBe(true);
     expect(ompAccepts(tool, { platform: "gitee", owner: "openharmony" })).toBe(true);

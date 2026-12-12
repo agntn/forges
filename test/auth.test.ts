@@ -33,6 +33,9 @@ const TOKEN_VARIABLES = [
   "PUSHIN_URL",
   "PUN_CONFIG_DIR",
   "SRHT_TOKEN",
+  "CURSOR_AUTH_TOKEN",
+  "CURSOR_API_KEY",
+  "CURSOR_ORIGIN_ENDPOINT",
   "TANGLED_HANDLE",
   "TANGLED_PASSWORD",
   "TANGLED_PDS_URL",
@@ -218,6 +221,28 @@ describe("resolveToken", () => {
       token: "env-token",
       source: "env",
       origin: "SRHT_TOKEN",
+    });
+  });
+
+  it("prefers an explicit Origin token, then CURSOR_AUTH_TOKEN, then the CLI login", () => {
+    cli("origin", '[ "$*" = "auth token" ] && echo cli-token');
+    expect(resolveToken("cursor-origin", { baseURL: "https://api.cursor.com" })).toEqual({
+      token: "cli-token",
+      source: "cli",
+      origin: "origin",
+    });
+    expect(resolveToken("cursor-origin", { baseURL: "https://other.example" })).toBeNull();
+
+    vi.stubEnv("CURSOR_AUTH_TOKEN", "env-token");
+    expect(resolveToken("cursor-origin", { baseURL: "https://other.example" })).toBeNull();
+    expect(resolveToken("cursor-origin")).toEqual({
+      token: "env-token",
+      source: "env",
+      origin: "CURSOR_AUTH_TOKEN",
+    });
+    expect(resolveToken("cursor-origin", { token: "explicit-token" })).toMatchObject({
+      token: "explicit-token",
+      source: "explicit",
     });
   });
 

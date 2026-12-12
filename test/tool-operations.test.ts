@@ -898,6 +898,26 @@ describe("configured provider", () => {
     );
   });
 
+  it("requires a Cursor Origin login even for a repository read", async () => {
+    mocks.credentialToken.current = null;
+
+    await expect(
+      getRepository({ platform: "cursor-origin", repo: "team/project" }),
+    ).rejects.toThrow(
+      "No auth token found for cursor-origin. Set CURSOR_AUTH_TOKEN or log in with `origin auth login`.",
+    );
+    expect(mocks.createProvider).not.toHaveBeenCalled();
+  });
+
+  it("does not suggest the unsupported auth reload after an Origin refusal", async () => {
+    mocks.credentialToken.current = "revoked-token";
+    mocks.credentialOrigin.current = "CURSOR_AUTH_TOKEN";
+
+    await expect(
+      getRepository({ platform: "cursor-origin", repo: "team/project" }),
+    ).rejects.toThrow(/CURSOR_AUTH_TOKEN was rejected.*restart the tool host and retry/);
+  });
+
   it("points a Sourcehut user at SRHT_TOKEN or hut init", async () => {
     mocks.credentialToken.current = null;
 
