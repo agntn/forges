@@ -45,7 +45,7 @@ export function forgesToolSchemas() {
   const gitPlatform = platforms([...commonPlatforms, "artifacts"], gitDescription);
   const gitReadPlatform = platforms(
     [...commonPlatforms, "cursor-origin", "artifacts"],
-    gitDescription,
+    `${gitDescription} Cursor Origin is experimental.`,
   );
   /** Repository tools take the owner inside `repo` as readily as on its own field. */
   const owner = Type.Optional(

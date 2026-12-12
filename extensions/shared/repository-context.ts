@@ -25,7 +25,7 @@ export const platformLabels: Record<ContextPlatform, string> = {
   gitcafe: "GitCafe",
   pushin: "Pushin.eu",
   sourcehut: "SourceHut",
-  "cursor-origin": "Cursor Origin",
+  "cursor-origin": "Cursor Origin (experimental)",
   tangled: "Tangled",
   artifacts: "Cloudflare Artifacts",
 };
@@ -88,7 +88,7 @@ function servesDefault(value: string | undefined, host: string): boolean {
 
 /** The forge the tools would actually call; a web remote on another port is another forge. */
 function endpointOf(location: Location): Endpoint | undefined {
-  if (location.host.toLowerCase() === "origin.cursor.com") {
+  if (location.host.toLowerCase().replace(/\.$/, "") === "origin.cursor.com") {
     if (location.web && (location.protocol !== "https:" || location.port)) return undefined;
     return { platform: "cursor-origin", prefix: "" };
   }

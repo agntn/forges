@@ -913,9 +913,11 @@ describe("configured provider", () => {
     mocks.credentialToken.current = "revoked-token";
     mocks.credentialOrigin.current = "CURSOR_AUTH_TOKEN";
 
-    await expect(
-      getRepository({ platform: "cursor-origin", repo: "team/project" }),
-    ).rejects.toThrow(/CURSOR_AUTH_TOKEN was rejected.*restart the tool host and retry/);
+    const read = getRepository({ platform: "cursor-origin", repo: "team/project" });
+    await expect(read).rejects.toThrow(
+      /CURSOR_AUTH_TOKEN was rejected.*restart the tool host and retry/,
+    );
+    await expect(read).rejects.not.toThrow(/forges_auth_reload/);
   });
 
   it("points a Sourcehut user at SRHT_TOKEN or hut init", async () => {

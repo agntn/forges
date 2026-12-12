@@ -6,7 +6,7 @@ import type {
   TreeEntry,
 } from "forges";
 import { cursorOrigin } from "forges/cursor-origin";
-import { isCursorOriginBaseURL } from "../../extensions/shared/cursor-origin.ts";
+import { ORIGIN_API } from "../../extensions/shared/cursor-origin.ts";
 import { AuthenticationError, ForgesError, NotFoundError } from "../errors.ts";
 import { slicePage } from "../pagination.ts";
 import { assertProviderConfig } from "../provider-config.ts";
@@ -26,7 +26,6 @@ import type { ForgeOptions } from "./forge.ts";
 import { ForgeTreeProvider, type TreeAt } from "./forge-tree.ts";
 
 const PLATFORM = "cursor-origin";
-const API = "https://api.cursor.com";
 
 type GitRef = { object?: { type: string; sha: string } };
 
@@ -47,10 +46,7 @@ function missingToken(): never {
 export class CursorOriginProvider extends ForgeTreeProvider {
   constructor(config: ProviderConfig) {
     assertProviderConfig(config, PLATFORM);
-    if (config.baseURL && !isCursorOriginBaseURL(config.baseURL)) {
-      throw new ForgesError(`Use ${API} for Cursor Origin`, { platform: PLATFORM, status: 400 });
-    }
-    super(PLATFORM, { apiBaseURL: API, token: config.token, fetch: config.fetch });
+    super(PLATFORM, { apiBaseURL: ORIGIN_API, token: config.token, fetch: config.fetch });
   }
 
   protected override createForge(options: ForgeOptions): Forge {

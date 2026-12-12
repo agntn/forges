@@ -141,18 +141,22 @@ describe("Cursor Origin", () => {
   });
 
   it("pages comments and reviews together by time", async () => {
-    const comments = { comments: [{ id: "c", createdAt: since }] };
+    const comments = {
+      comments: Array.from({ length: 30 }, (_, i) => ({ id: `c${i}`, createdAt: since })),
+      nextPageToken: "more",
+    };
+    const rest = { comments: [{ id: "c30", createdAt: since }] };
     const reviews = {
       reviews: [{ id: "r", submittedAt: "2026-01-02T00:00:00Z", verdict: "approve" }],
     };
-    const { provider } = serve(comments, reviews, comments, reviews);
-    const first = await provider.pullRequests.listEvents(pull, { perPage: 1 });
-    expect(first.items).toMatchObject([{ id: "c" }]);
+    const { provider } = serve(comments, reviews, rest, comments, reviews, rest);
+    const first = await provider.pullRequests.listEvents(pull, { perPage: 30 });
+    expect(first.items.map(({ id }) => id)).toEqual(comments.comments.map(({ id }) => id));
     const last = await provider.pullRequests.listEvents(pull, {
-      perPage: 1,
+      perPage: 30,
       cursor: first.nextCursor,
     });
-    expect(last.items).toMatchObject([{ id: "r" }]);
+    expect(last.items).toMatchObject([{ id: "c30" }, { id: "r" }]);
     expect(last.nextCursor).toBeUndefined();
   });
 

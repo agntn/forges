@@ -1,3 +1,4 @@
+import { isCursorOriginBaseURL, ORIGIN_API } from "../extensions/shared/cursor-origin.ts";
 import { ForgesError } from "./errors.ts";
 import { quoted } from "./issue-fields.ts";
 import type { ProviderConfig } from "./types.ts";
@@ -44,6 +45,9 @@ const KNOWN_KEYS = {
  */
 export function assertProviderConfig(config: ProviderConfig | undefined, platform: string): void {
   if (config === undefined || config === null) return;
+  if (platform === "cursor-origin" && config.baseURL && !isCursorOriginBaseURL(config.baseURL)) {
+    throw new ForgesError(`Use ${ORIGIN_API} for Cursor Origin`, { platform, status: 400 });
+  }
   for (const key of Object.keys(config)) {
     if (Object.hasOwn(KNOWN_KEYS, key)) continue;
     const meant = Object.keys(KNOWN_KEYS).find(

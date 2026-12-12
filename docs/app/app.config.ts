@@ -5,7 +5,7 @@ export default defineAppConfig({
   seo: {
     title: "@agntn/forges",
     description:
-      "Read repositories and pull requests with one TypeScript API across GitHub, GitLab, SourceHut and more. Try experimental support for Cursor Origin.",
+      "Read commits, file issues, review pull requests and check CI across GitHub, GitLab and more with one TypeScript API. Cursor Origin support is experimental.",
     schema: {
       type: "SoftwareApplication",
       applicationCategory: "DeveloperApplication",

@@ -1,4 +1,5 @@
-/** The Origin web host and the two spellings of its API base. */
+export const ORIGIN_API = "https://api.cursor.com";
+
 export function isCursorOriginBaseURL(value: string): boolean {
-  return /^https:\/\/(?:api\.cursor\.com(?:\/v1\/origin)?|origin\.cursor\.com)\/?$/i.test(value);
+  return value === ORIGIN_API || value === `${ORIGIN_API}/`;
 }

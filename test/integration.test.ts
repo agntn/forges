@@ -35,6 +35,17 @@ describe("createProvider factory", () => {
     expect(await createProvider(platform, baseConfig)).toBeInstanceOf(ProviderClass);
   });
 
+  it.each([
+    "https://other.example",
+    "https://origin.cursor.com",
+    "https://api.cursor.com/v1/origin",
+  ])("rejects %s before asking for an Origin token", async (baseURL) => {
+    await expect(createProvider("cursor-origin", { baseURL })).rejects.toMatchObject({
+      status: 400,
+      message: "Use https://api.cursor.com for Cursor Origin",
+    });
+  });
+
   it("builds Cursor Origin with the default API host", async () => {
     const origin = await createProvider("cursor-origin", { token: "test-token" });
     expect(origin).toBeInstanceOf(CursorOriginProvider);
