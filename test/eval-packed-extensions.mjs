@@ -808,7 +808,7 @@ try {
   ]);
 
   await assertNoTypebox(packageRoot);
-  const cliStaysLight = assertCliStaysLight(packageRoot);
+  await assertCliStaysLight(packageRoot);
   /* The adapter hands OMP the wire schema through `Type.Unsafe`; the host keeps it as it came. */
   const ompApi = {
     typebox: { Type: { Unsafe: (schema) => schema } },
@@ -891,7 +891,6 @@ try {
   assertNotLoaded(anyProvider, "local extension calls must not load a provider");
   await assertDistributionFallback(piTool);
   await assertDistributionFallback(ompTool);
-  await cliStaysLight;
   await assertCheckoutBin();
   await assertProtocolEras();
   await assertPackedCommitSearch(piTools, ompTools);
