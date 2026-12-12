@@ -19,6 +19,7 @@ const writes = [
   "forges_pull_requests_create",
   "forges_pull_requests_update",
   "forges_pull_requests_merge",
+  "forges_pull_requests_reviews_create",
   "forges_pull_requests_reviews_dismiss",
   "forges_auth_reload",
   "forges_threads_reply",
@@ -41,6 +42,7 @@ describe("tool effects", () => {
     expect(getToolEffect("forges_issues_transfer")).toBe("remoteUpdate");
     expect(getToolEffect("forges_pull_requests_update")).toBe("remoteUpdate");
     expect(getToolEffect("forges_pull_requests_merge")).toBe("remoteUpdate");
+    expect(getToolEffect("forges_pull_requests_reviews_create")).toBe("remoteCreate");
     expect(getToolEffect("forges_pull_requests_reviews_dismiss")).toBe("remoteUpdate");
     expect(getToolEffect("forges_threads_resolve")).toBe("remoteState");
     expect(getToolEffect("forges_issues_sub_issues")).toBe("hostedRead");

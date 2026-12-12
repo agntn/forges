@@ -60,6 +60,7 @@ export const toolEffects = {
   forges_pull_requests_checks: "hostedRead",
   forges_pull_requests_reviews: "hostedRead",
   forges_pull_requests_reviews_get: "hostedRead",
+  forges_pull_requests_reviews_create: "remoteCreate",
   forges_pull_requests_reviews_dismiss: "remoteUpdate",
   forges_pull_requests_comments: "hostedRead",
   forges_pull_requests_comments_get: "hostedRead",

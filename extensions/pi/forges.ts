@@ -162,6 +162,29 @@ function mergeApprovalMessage(params: Resolved<ForgesTools.MergePullRequestParam
   ].join("\n");
 }
 
+function reviewApprovalMessage(
+  params: Resolved<ForgesTools.CreatePullRequestReviewParams>,
+): string {
+  const lines = [
+    `Repository  ${approvalField(params.owner)}/${approvalField(params.repo)} on ${platformLabels[params.platform]}`,
+    ...accountLine(params.account),
+    `Number      #${params.number}`,
+    `Event       ${params.event}`,
+    "",
+    "Review",
+    sanitizeApprovalText(params.body ?? "") || "(none)",
+  ];
+  for (const [index, comment] of (params.comments ?? []).entries()) {
+    const start = comment.startLine === undefined ? "" : `${comment.startLine}-`;
+    lines.push(
+      "",
+      `Comment ${index + 1}   ${approvalField(comment.path)}:${start}${comment.line} (${comment.side ?? "right"})`,
+      sanitizeApprovalText(comment.body),
+    );
+  }
+  return lines.join("\n");
+}
+
 function dismissApprovalMessage(
   params: Resolved<ForgesTools.DismissPullRequestReviewParams>,
 ): string {
@@ -263,6 +286,12 @@ const confirm: Record<string, PiConfirm> = {
   forges_pull_requests_merge: async (input) => ({
     title: "Merge pull request?",
     message: mergeApprovalMessage(await resolved<ForgesTools.MergePullRequestParams>(input)),
+  }),
+  forges_pull_requests_reviews_create: async (input) => ({
+    title: "Submit review?",
+    message: reviewApprovalMessage(
+      await resolved<ForgesTools.CreatePullRequestReviewParams>(input),
+    ),
   }),
   forges_pull_requests_reviews_dismiss: async (input) => ({
     title: "Dismiss review?",

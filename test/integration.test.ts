@@ -133,6 +133,10 @@ describe("createProvider factory", () => {
     ["listPullRequestReviews", "Pull request reviews are not supported by this provider"],
     ["getPullRequestReview", "Individual pull request reviews are not supported by this provider"],
     [
+      "createPullRequestReview",
+      "Submitting pull request reviews is not supported by this provider",
+    ],
+    [
       "dismissPullRequestReview",
       "Dismissing pull request reviews is not supported by this provider",
     ],

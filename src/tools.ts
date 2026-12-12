@@ -707,6 +707,20 @@ function defineTools(): ToolDefinition[] {
         call(signal, (operations) => operations.getPullRequestReview(args)),
     }),
     defineTool({
+      name: "forges_pull_requests_reviews_create",
+      title: forgeToolTitle("forges_pull_requests_reviews_create", "Submit Pull Request Review"),
+      description:
+        "Approve a pull request, request changes or leave a review without a verdict. Both request_changes and comment need a body, even with inline comments. GitHub accepts line ranges. Gitea and Forgejo take single lines only. GitLab accepts only approve without a body or inline comments. Returns the submitted review.",
+      snippet: "Submit a pull request review with optional inline comments.",
+      guidelines: [
+        "Confirm the pull request, verdict, review text and each inline comment with the user before calling forges_pull_requests_reviews_create.",
+      ],
+      ...effect("forges_pull_requests_reviews_create"),
+      input: schemas.createPullRequestReviewParameters,
+      execute: (args, { signal }) =>
+        call(signal, (operations) => operations.createPullRequestReview(args)),
+    }),
+    defineTool({
       name: "forges_pull_requests_reviews_dismiss",
       title: forgeToolTitle("forges_pull_requests_reviews_dismiss", "Dismiss Pull Request Review"),
       description:

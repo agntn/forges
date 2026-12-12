@@ -87,6 +87,7 @@ import type {
   CreateCommentInput,
   CreateIssueInput,
   CreatePullRequestInput,
+  CreatePullRequestReviewInput,
   CreateReleaseInput,
   IssueState,
   ListTagsOptions,
@@ -1890,6 +1891,38 @@ export class GitLabProvider extends ForgeBackedProvider<GitLabRawTypes> {
           ? undefined
           : Number(pipelineGid.slice(pipelineGid.lastIndexOf("/") + 1)),
     };
+  }
+
+  /** GitLab returns every approver, not necessarily the caller last. */
+  protected override async createPullRequestReview(
+    { owner, repo, number }: IssueRef,
+    _input: CreatePullRequestReviewInput,
+  ): Promise<PullRequestReview> {
+    try {
+      const [projectId, viewer] = await Promise.all([
+        this.resolveProjectId(owner, repo),
+        this.client<GitLabReviewUser>("/user"),
+      ]);
+      const approvals = await this.client<GitLabMergeRequestApprovals>(
+        `/projects/${projectId}/merge_requests/${encodePathSegment(number, "Number")}/approve`,
+        { method: "POST" },
+      );
+      const approval = approvals.approved_by?.find(({ user }) => user.id === viewer.id);
+      if (!approval) {
+        throw new ForgesError(
+          "Check the merge request before retrying: GitLab did not list your approval",
+          {
+            platform: "gitlab",
+          },
+        );
+      }
+      return this.mapPullRequestReview(approval.user, {
+        state: "approved",
+        submittedAt: approval.approved_at ?? "",
+      });
+    } catch (error) {
+      throw normalizeError(error, "gitlab");
+    }
   }
 
   protected override getPullRequestReview(
