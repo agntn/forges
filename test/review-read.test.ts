@@ -39,6 +39,10 @@ describe.each([
 ] as const)("%s single review", (platform, Constructor) => {
   const pull = { owner: "owner", repo: "repo", number: 5 };
 
+  beforeEach(() => {
+    mocks.rawFetch.mockResolvedValue({ data: [], headers: new Headers({ "x-total-count": "0" }) });
+  });
+
   it("submits an approval rather than saving a pending review", async () => {
     mocks.client.mockResolvedValue({ ...rawReview, body: "" });
     const result = await new Constructor({ token: "t" }).pullRequests.createReview(pull, {
@@ -202,6 +206,54 @@ describe.each([
       ),
     ).rejects.toMatchObject({ status: 501, platform });
   });
+});
+
+it("refuses to submit if Gitea omits the review list", async () => {
+  mocks.rawFetch.mockResolvedValue({ headers: new Headers() });
+  const provider = new GiteaProvider({ token: "t" });
+  await expect(
+    provider.pullRequests.createReview(
+      { owner: "owner", repo: "repo", number: 5 },
+      { event: "approve" },
+    ),
+  ).rejects.toThrow("check for drafts");
+  expect(mocks.client).not.toHaveBeenCalled();
+});
+
+it("stops a Gitea approval before it publishes drafts on a later page", async () => {
+  const headers = new Headers({ "x-total-count": "2" });
+  mocks.rawFetch.mockResolvedValueOnce({ data: [], headers }).mockResolvedValueOnce({
+    data: [{ state: "PENDING", user: { id: 8 } }],
+    headers,
+  });
+  mocks.client.mockResolvedValueOnce({ max_response_items: 1 }).mockResolvedValueOnce({ id: 8 });
+  const provider = new GiteaProvider({ token: "t" });
+  await expect(
+    provider.pullRequests.createReview(
+      { owner: "owner", repo: "repo", number: 5 },
+      { event: "approve" },
+    ),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(mocks.client.mock.calls).toEqual([["/settings/api"], ["/user"]]);
+  expect(mocks.rawFetch).toHaveBeenLastCalledWith(mocks.client, {
+    url: "/repos/owner/repo/pulls/5/reviews",
+    query: { page: "2", limit: "50" },
+  });
+});
+
+it("does not mistake another reviewer's draft for the Gitea admin's own", async () => {
+  mocks.rawFetch.mockResolvedValue({
+    data: [{ state: "PENDING", user: { id: 9 } }],
+    headers: new Headers({ "x-total-count": "1" }),
+  });
+  mocks.client.mockResolvedValueOnce({ id: 8 }).mockResolvedValueOnce(rawReview);
+  const provider = new GiteaProvider({ token: "t" });
+  await expect(
+    provider.pullRequests.createReview(
+      { owner: "owner", repo: "repo", number: 5 },
+      { event: "approve" },
+    ),
+  ).resolves.toMatchObject({ state: "approved" });
 });
 
 describe("GitLab review submission", () => {

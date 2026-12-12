@@ -1739,6 +1739,58 @@ export class GiteaProvider extends ForgeBackedProvider<GiteaRawTypes> {
     }
   }
 
+  /** Gitea submits the caller's pending comments along with the new ones. */
+  async #assertNoPendingReview(url: string): Promise<void> {
+    let viewer: GiteaUser | undefined;
+    const limit = 50;
+    for (let page = 1; ; page++) {
+      const { data, headers } = await rawFetch<GiteaPullReview[]>(this.client, {
+        url,
+        query: { page: String(page), limit: String(limit) },
+      });
+      if (!data) {
+        throw new ForgesError("Gitea did not return the reviews needed to check for drafts", {
+          platform: PLATFORM,
+        });
+      }
+      for (const review of data) {
+        if (review.state?.toLowerCase() !== "pending") continue;
+        viewer ??= await this.client<GiteaUser>("/user");
+        if (!review.user || review.user.id === viewer.id) {
+          throw new ForgesError("Submit or discard your pending review in Gitea first", {
+            status: 409,
+            platform: PLATFORM,
+          });
+        }
+      }
+      if (!(await this.#moreReviewPages({ page, limit, headers, served: data.length }))) return;
+    }
+  }
+
+  /** Hidden drafts still count toward the page size, even on an empty page. */
+  async #moreReviewPages({
+    page,
+    limit,
+    headers,
+    served,
+  }: {
+    page: number;
+    limit: number;
+    headers: Headers;
+    served: number;
+  }): Promise<boolean> {
+    const total = Number(headers.get("x-total-count") ?? Number.NaN);
+    if (total === served) return false;
+    const size = served === limit ? limit : await this.#maxResponseItems();
+    if (!Number.isSafeInteger(total) || total < served || size === null) {
+      throw new ForgesError("Cannot check all pages for a pending Gitea review", {
+        status: 501,
+        platform: PLATFORM,
+      });
+    }
+    return page * Math.min(limit, size) < total;
+  }
+
   protected override async createPullRequestReview(
     pull: IssueRef,
     { event, body, comments }: CreatePullRequestReviewInput,
@@ -1750,7 +1802,9 @@ export class GiteaProvider extends ForgeBackedProvider<GiteaRawTypes> {
       });
     }
     try {
-      const raw = await this.client<GiteaPullReview>(this.#reviewPath(pull), {
+      const url = this.#reviewPath(pull);
+      await this.#assertNoPendingReview(url);
+      const raw = await this.client<GiteaPullReview>(url, {
         method: "POST",
         body: {
           event: event === "approve" ? "APPROVED" : event.toUpperCase(),
