@@ -46,8 +46,11 @@ describe("createProvider factory", () => {
     });
   });
 
-  it("builds Cursor Origin with the default API host", async () => {
-    const origin = await createProvider("cursor-origin", { token: "test-token" });
+  it("accepts the Origin API host regardless of case", async () => {
+    const origin = await createProvider("cursor-origin", {
+      baseURL: "https://API.CURSOR.COM/",
+      token: "test-token",
+    });
     expect(origin).toBeInstanceOf(CursorOriginProvider);
   });
 

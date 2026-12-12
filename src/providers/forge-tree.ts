@@ -1,5 +1,10 @@
-import type { ForgeProvider as Forge, RepoRef as ForgeRepoRef, TreeEntry } from "forges";
-import { NotFoundError } from "../errors.ts";
+import type {
+  ForgeListing,
+  ForgeProvider as Forge,
+  RepoRef as ForgeRepoRef,
+  TreeEntry,
+} from "forges";
+import { ForgesError, NotFoundError } from "../errors.ts";
 import {
   assertContinuationRef,
   assertFileSize,
@@ -17,6 +22,25 @@ import { ForgeBackedProvider } from "./forge.ts";
 
 export type TreeAt = Readonly<{ repo: ForgeRepoRef; sha: string; path: string; treeSha?: string }>;
 
+type TreeListing = { listing: ForgeListing<TreeEntry>; prefix: string };
+
+function truncated(listing: ForgeListing<TreeEntry>): boolean {
+  return listing.warnings.some(({ code }) => code === "tree_truncated");
+}
+
+/** An absent name proves nothing if the forge stopped listing the directory early. */
+export async function findTreeEntry(listing: ForgeListing<TreeEntry>, path: string) {
+  for await (const entry of listing) {
+    if (entry.path === path) return entry;
+  }
+  if (truncated(listing)) {
+    throw new ForgesError("The forge truncated the directory before the path could be verified", {
+      status: 413,
+    });
+  }
+  return undefined;
+}
+
 function entryOf(entry: Readonly<TreeEntry>): RepositoryEntry {
   return {
     name: entry.path.slice(entry.path.lastIndexOf("/") + 1),
@@ -28,8 +52,11 @@ function entryOf(entry: Readonly<TreeEntry>): RepositoryEntry {
 
 /** A branch can move between the directory and file reads. */
 export abstract class ForgeTreeProvider extends ForgeBackedProvider {
-  protected treeEntries(forge: Forge, { repo, sha, path }: TreeAt): AsyncIterable<TreeEntry> {
-    return forge.contents.tree(repo, { ref: sha, path });
+  protected treeListing(
+    forge: Forge,
+    { repo, sha, path }: TreeAt,
+  ): TreeListing | Promise<TreeListing> {
+    return { listing: forge.contents.tree(repo, { ref: sha, path }), prefix: "" };
   }
 
   protected override readRepositoryContents(
@@ -46,10 +73,19 @@ export abstract class ForgeTreeProvider extends ForgeBackedProvider {
       if (entry === undefined || entry.type === "directory") {
         const entries: RepositoryEntry[] = [];
         const tree = { repo, sha, path, treeSha: entry?.sha };
-        for await (const item of this.treeEntries(forge, tree)) {
-          entries.push(entryOf(item));
+        const { listing, prefix } = await this.treeListing(forge, tree);
+        for await (const item of listing) {
+          const entry = entryOf(item);
+          if (prefix) entry.path = prefix + entry.path;
+          entries.push(entry);
         }
-        return { type: "directory", path, sha, entries, entriesComplete: true };
+        return {
+          type: "directory",
+          path,
+          sha,
+          entries,
+          entriesComplete: truncated(listing) ? null : true,
+        };
       }
       if (entry.type !== "file") throw unreadableEntry(path, entry.type);
       assertFileSize(path, entry.size ?? 0);
@@ -64,9 +100,9 @@ export abstract class ForgeTreeProvider extends ForgeBackedProvider {
   async #entry(forge: Forge, { repo, sha, path }: TreeAt): Promise<TreeEntry> {
     const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
     try {
-      for await (const entry of this.treeEntries(forge, { repo, sha, path: parent })) {
-        if (entry.path === path) return entry;
-      }
+      const { listing, prefix } = await this.treeListing(forge, { repo, sha, path: parent });
+      const entry = await findTreeEntry(listing, path.slice(prefix.length));
+      if (entry) return entry;
     } catch (error) {
       if (!(error instanceof Error && "status" in error && error.status === 404)) throw error;
     }

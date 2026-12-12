@@ -1,10 +1,4 @@
-import type {
-  ForgeProvider as Forge,
-  Tag as ForgeTag,
-  ThreadKind,
-  ThreadRef,
-  TreeEntry,
-} from "forges";
+import type { ForgeProvider as Forge, Tag as ForgeTag, ThreadKind, ThreadRef } from "forges";
 import { cursorOrigin } from "forges/cursor-origin";
 import { ORIGIN_API } from "../../extensions/shared/cursor-origin.ts";
 import { AuthenticationError, ForgesError, NotFoundError } from "../errors.ts";
@@ -23,7 +17,7 @@ import type {
 } from "../types.ts";
 import { encodePathSegment } from "./base-url.ts";
 import type { ForgeOptions } from "./forge.ts";
-import { ForgeTreeProvider, type TreeAt } from "./forge-tree.ts";
+import { findTreeEntry, ForgeTreeProvider, type TreeAt } from "./forge-tree.ts";
 
 const PLATFORM = "cursor-origin";
 
@@ -58,22 +52,18 @@ export class CursorOriginProvider extends ForgeTreeProvider {
   }
 
   /** Origin can truncate a recursive walk. Each subtree has its own SHA. */
-  protected override async *treeEntries(
-    forge: Forge,
-    { repo, sha, path, treeSha }: TreeAt,
-  ): AsyncIterable<TreeEntry> {
+  protected override async treeListing(forge: Forge, { repo, sha, path, treeSha }: TreeAt) {
     let ref = treeSha ?? sha;
     if (path && !treeSha) {
       for (const name of path.split("/")) {
-        const { items } = await forge.contents.tree(repo, { ref }).page();
-        const dir = items.find((item) => item.path === name && item.type === "directory");
-        if (!dir?.sha) throw new NotFoundError(`No directory at ${path}`, { platform: PLATFORM });
+        const dir = await findTreeEntry(forge.contents.tree(repo, { ref }), name);
+        if (dir?.type !== "directory" || !dir.sha) {
+          throw new NotFoundError(`No directory at ${path}`, { platform: PLATFORM });
+        }
         ref = dir.sha;
       }
     }
-    for await (const item of forge.contents.tree(repo, { ref })) {
-      yield path ? { ...item, path: `${path}/${item.path}` } : item;
-    }
+    return { listing: forge.contents.tree(repo, { ref }), prefix: path ? `${path}/` : "" };
   }
 
   protected override listCommits(repo: RepoRef, options?: Positioned<ListCommitOptions>) {
