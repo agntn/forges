@@ -19,7 +19,8 @@ import { ForgeTreeProvider } from "./forge-tree.ts";
 
 const PLATFORM = "sourcehut";
 
-function instanceRoot(baseURL = "https://sr.ht"): string {
+function instanceRoot(baseURL: string | undefined): string {
+  if (!baseURL) return "https://sr.ht";
   const url = URL.parse(baseURL);
   if (
     !url ||

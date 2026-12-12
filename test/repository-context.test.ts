@@ -90,6 +90,17 @@ describe("parseRemote", () => {
     expect(parseRemote("origin", url)).toMatchObject({ platform });
   });
 
+  it.each(["sr.ht", "git.sr.ht"])("checks the web port on %s", (host) => {
+    vi.stubEnv("FORGES_SOURCEHUT_BASE_URL", "");
+    expect(parseRemote("origin", `https://${host}:8443/~alice/demo`)).toBeUndefined();
+    vi.stubEnv("FORGES_SOURCEHUT_BASE_URL", "https://sr.ht:8443");
+    expect(parseRemote("origin", `https://${host}/~alice/demo`)).toBeUndefined();
+    expect(parseRemote("origin", `https://${host}:8443/~alice/demo`)).toMatchObject({
+      platform: "sourcehut",
+      owner: "~alice",
+    });
+  });
+
   it("matches the Git host of the configured Sourcehut instance only", () => {
     vi.stubEnv("FORGES_SOURCEHUT_BASE_URL", "https://forge.example");
     expect(parseRemote("origin", "git@git.forge.example:~alice/project")).toEqual({

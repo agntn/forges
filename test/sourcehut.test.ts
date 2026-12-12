@@ -15,6 +15,12 @@ function serve(...data: unknown[]) {
 }
 
 describe("SourceHut services", () => {
+  it("uses the public instance for an empty base URL", async () => {
+    const { fetch } = serve({ me: owner });
+    await new SourcehutProvider({ baseURL: "", token: "test", fetch }).users.authenticated();
+    expect(fetch.mock.calls[0]?.[0]).toBe("https://meta.sr.ht/query");
+  });
+
   it("routes each GraphQL read to its service and renews the bearer", async () => {
     const { fetch } = serve(
       {

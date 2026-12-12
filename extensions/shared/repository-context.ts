@@ -59,7 +59,6 @@ const endpoints: Partial<
     host: "sr.ht",
     variable: "FORGES_SOURCEHUT_BASE_URL",
     api: /$/,
-    git: "git.sr.ht",
   },
   tangled: { host: "tangled.org", variable: "FORGES_TANGLED_BASE_URL", api: /$/ },
 };
@@ -92,7 +91,8 @@ function endpointOf(location: Location): Endpoint | undefined {
     return { platform: "azure-devops", prefix: "" };
   }
   for (const [platform, { host: fallback, variable, api, git }] of Object.entries(endpoints)) {
-    const value = process.env[variable!];
+    const value =
+      process.env[variable!] || (platform === "sourcehut" ? `https://${fallback}` : undefined);
     if (git === name && servesDefault(value, fallback!)) {
       return { platform: platform as ContextPlatform, prefix: "" };
     }
@@ -102,8 +102,10 @@ function endpointOf(location: Location): Endpoint | undefined {
     }
     if (!URL.canParse(value)) continue;
     const base = new URL(value);
-    const host = bareHost(base.hostname);
-    if (host !== name && !(platform === "sourcehut" && name === `git.${host}`)) continue;
+    if (platform === "sourcehut") {
+      const remote = location.host.toLowerCase();
+      if (remote !== base.hostname && remote !== `git.${base.hostname}`) continue;
+    } else if (bareHost(base.hostname) !== name) continue;
     if (
       location.web &&
       webPort(location.protocol, location.port) !== webPort(base.protocol, base.port)
