@@ -1,6 +1,6 @@
 {
   "name": "@agntn/forges",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "Unified Git Provider - single TypeScript API for GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, SourceHut, Cursor Origin (experimental), Tangled, GitBucket, and Cloudflare Artifacts",
   "keywords": [
     "api",
