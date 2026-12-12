@@ -149,6 +149,10 @@ export async function createProvider(
 
   if (typeof config?.token === "function") {
     const ProviderClass = await providers[platform]();
+    if (platform === "azure-devops" && config.baseURL === undefined) {
+      const baseURL = resolveToken(platform, { token: "" })?.organization;
+      return new ProviderClass({ ...config, baseURL });
+    }
     return new ProviderClass(config);
   }
 

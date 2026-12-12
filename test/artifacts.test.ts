@@ -160,6 +160,34 @@ describe("createProvider", () => {
     expect(seen).toEqual(["Bearer first", "Bearer second"]);
   });
 
+  it("renews on retry without moving the repository to another account", async () => {
+    let account = ACCOUNT;
+    let token = "first";
+    mocks.resolve.mockImplementation(async (options) => ({
+      accountId: options.accountId ?? account,
+      token: options.token,
+      source: "explicit",
+    }));
+    const seen: (string | null)[] = [];
+    const artifacts = await createProvider("artifacts", {
+      token: () => token,
+      fetch: async (url, init) => {
+        expect(url).toBe(REPO_URL);
+        seen.push(new Headers(init?.headers).get("authorization"));
+        if (seen.length === 1) {
+          account = "b".repeat(32);
+          token = "second";
+          return failure(503, { code: 1, message: "Unavailable" });
+        }
+        return envelope(repository());
+      },
+    });
+    const ref = { owner: "tools", repo: "notes" };
+    expect((await artifacts.repos.get(ref)).url).toBe(REPO_URL);
+    await artifacts.repos.get(ref);
+    expect(seen).toEqual(["Bearer first", "Bearer second", "Bearer second"]);
+  });
+
   it("keeps the account the credential chain settled on", async () => {
     mocks.resolve.mockResolvedValue({ token: "session", accountId: ACCOUNT, source: "cli" });
     const fetch = serve(at(REPO_URL, () => envelope(repository())));

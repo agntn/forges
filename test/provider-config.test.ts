@@ -101,6 +101,7 @@ it("keeps cached discussions across renewal without sharing them with another pr
   await gitlab.threads.get(ref, options);
   token = "second";
   await gitlab.threads.get(ref, options);
+  expect(reads).toEqual(["Bearer first"]);
   const other = await createProvider("gitlab", config);
   await other.threads.get(ref, options);
   expect(reads).toEqual(["Bearer first", "Bearer second"]);
