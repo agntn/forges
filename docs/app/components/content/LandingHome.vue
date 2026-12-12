@@ -118,6 +118,10 @@ const { samples, paused, current, step } = useLandingForge();
             Cloudflare Artifacts gets a class of its own: plain Git storage with a Bearer token and
             no forge on top. And your own forge is one class away.
           </p>
+          <p class="mt-4 text-sm leading-6 text-muted">
+            Looking for a pull request on SourceHut? Check the mail. A patchset on the list is a
+            pull request here.
+          </p>
           <p class="landing-entry">
             <span class="console-tag">Import</span>
             <code>import { GitLabProvider } from "@agntn/forges/gitlab"</code>

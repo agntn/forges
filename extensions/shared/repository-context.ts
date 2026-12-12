@@ -10,6 +10,7 @@ export type ContextPlatform =
   | "azure-devops"
   | "gitcafe"
   | "pushin"
+  | "sourcehut"
   | "tangled"
   | "artifacts";
 
@@ -22,6 +23,7 @@ export const platformLabels: Record<ContextPlatform, string> = {
   "azure-devops": "Azure DevOps",
   gitcafe: "GitCafe",
   pushin: "Pushin.eu",
+  sourcehut: "SourceHut",
   tangled: "Tangled",
   artifacts: "Cloudflare Artifacts",
 };
@@ -52,6 +54,11 @@ const endpoints: Partial<
     variable: "FORGES_PUSHIN_BASE_URL",
     api: /\/api\/v1$/,
     git: "git.pushin.eu",
+  },
+  sourcehut: {
+    host: "sr.ht",
+    variable: "FORGES_SOURCEHUT_BASE_URL",
+    api: /$/,
   },
   tangled: { host: "tangled.org", variable: "FORGES_TANGLED_BASE_URL", api: /$/ },
 };
@@ -84,7 +91,8 @@ function endpointOf(location: Location): Endpoint | undefined {
     return { platform: "azure-devops", prefix: "" };
   }
   for (const [platform, { host: fallback, variable, api, git }] of Object.entries(endpoints)) {
-    const value = process.env[variable!];
+    const value =
+      process.env[variable!] || (platform === "sourcehut" ? `https://${fallback}` : undefined);
     if (git === name && servesDefault(value, fallback!)) {
       return { platform: platform as ContextPlatform, prefix: "" };
     }
@@ -94,7 +102,10 @@ function endpointOf(location: Location): Endpoint | undefined {
     }
     if (!URL.canParse(value)) continue;
     const base = new URL(value);
-    if (bareHost(base.hostname) !== name) continue;
+    if (platform === "sourcehut") {
+      const remote = location.host.toLowerCase();
+      if (remote !== base.hostname && remote !== `git.${base.hostname}`) continue;
+    } else if (bareHost(base.hostname) !== name) continue;
     if (
       location.web &&
       webPort(location.protocol, location.port) !== webPort(base.protocol, base.port)
@@ -173,6 +184,13 @@ export function parseRemote(remote: string, url: string): ForgeRemote | undefine
     if (names.length < 2) return undefined;
   } else if (names.length !== 2) {
     return undefined;
+  }
+  if (platform === "sourcehut") {
+    const [owner, repo] = names;
+    if (!owner?.startsWith("~") || !segment.test(owner.slice(1)) || !repo || !segment.test(repo)) {
+      return undefined;
+    }
+    return { remote, platform, owner, repo };
   }
   if (!names.every((name) => pattern.test(name))) return undefined;
   const repo = names.pop()!;

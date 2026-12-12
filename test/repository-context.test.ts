@@ -37,6 +37,9 @@ describe("parseRemote", () => {
     ["https://pushin.eu/pjullrich/pushin", "pushin", "pjullrich", "pushin"],
     ["https://git.pushin.eu/pjullrich/pushin.git", "pushin", "pjullrich", "pushin"],
     ["git@git.pushin.eu:pjullrich/pushin.git", "pushin", "pjullrich", "pushin"],
+    ["https://sr.ht/~sircmpwn/hut", "sourcehut", "~sircmpwn", "hut"],
+    ["https://git.sr.ht/~sircmpwn/hut", "sourcehut", "~sircmpwn", "hut"],
+    ["git@git.sr.ht:~sircmpwn/hut", "sourcehut", "~sircmpwn", "hut"],
     ["https://tangled.org/tangled.org/core", "tangled", "tangled.org", "core"],
     ["git@tangled.org:tangled.org/core", "tangled", "tangled.org", "core"],
     ["https://dev.azure.com/acme/Web%20App/_git/site", "azure-devops", "acme/Web App", "site"],
@@ -50,6 +53,9 @@ describe("parseRemote", () => {
 
   it.each([
     "https://example.com/agntn/forges.git",
+    "https://git.sr.ht/~/hut",
+    "https://git.sr.ht/~user/~other",
+    "https://github.com/~user/hut",
     "/srv/git/forges.git",
     "https://github.com/agntn",
     "https://github.com/agntn/forges/tree/main",
@@ -82,6 +88,28 @@ describe("parseRemote", () => {
     expect(parseRemote("origin", url)).toBeUndefined();
     vi.stubEnv(variable, value);
     expect(parseRemote("origin", url)).toMatchObject({ platform });
+  });
+
+  it.each(["sr.ht", "git.sr.ht"])("checks the web port on %s", (host) => {
+    vi.stubEnv("FORGES_SOURCEHUT_BASE_URL", "");
+    expect(parseRemote("origin", `https://${host}:8443/~alice/demo`)).toBeUndefined();
+    vi.stubEnv("FORGES_SOURCEHUT_BASE_URL", "https://sr.ht:8443");
+    expect(parseRemote("origin", `https://${host}/~alice/demo`)).toBeUndefined();
+    expect(parseRemote("origin", `https://${host}:8443/~alice/demo`)).toMatchObject({
+      platform: "sourcehut",
+      owner: "~alice",
+    });
+  });
+
+  it("matches the Git host of the configured Sourcehut instance only", () => {
+    vi.stubEnv("FORGES_SOURCEHUT_BASE_URL", "https://forge.example");
+    expect(parseRemote("origin", "git@git.forge.example:~alice/project")).toEqual({
+      remote: "origin",
+      platform: "sourcehut",
+      owner: "~alice",
+      repo: "project",
+    });
+    expect(parseRemote("origin", "git@git.sr.ht:~alice/project")).toBeUndefined();
   });
 
   it.each(["https://pushin.eu/api/v1", "https://pushin.eu"])(

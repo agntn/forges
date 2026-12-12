@@ -1248,8 +1248,8 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
   }
   protected searchCode(
     _query: string,
-    _options?: WithPage<CodeSearchOptions>,
-  ): Promise<NumberedSearchPage<CodeSearchItem>> {
+    _options?: Positioned<CodeSearchOptions>,
+  ): Promise<NumberedSearchPage<CodeSearchItem> | Continued<SearchPageResult<CodeSearchItem>>> {
     return this.#unsupported("Code search is not supported by this provider");
   }
   protected listCiRuns(

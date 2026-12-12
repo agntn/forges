@@ -21,6 +21,7 @@ const provider = computed(() => {
       pushin: "PushinProvider",
       tangled: "TangledProvider",
       artifacts: "ArtifactsProvider",
+      sourcehut: "SourcehutProvider",
     }[key],
     path: `@agntn/forges/${key}`,
     borrowed: info.value !== undefined && info.value.slug !== info.value.key,

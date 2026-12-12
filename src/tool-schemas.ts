@@ -15,6 +15,7 @@ export type ForgesPlatform =
   | "azure-devops"
   | "gitcafe"
   | "pushin"
+  | "sourcehut"
   | "tangled"
   | "artifacts";
 
@@ -40,6 +41,7 @@ export function forgesToolSchemas() {
         "azure-devops",
         "gitcafe",
         "pushin",
+        "sourcehut",
         "tangled",
       ],
       description: "Forge (default: github)",
@@ -59,6 +61,7 @@ export function forgesToolSchemas() {
         "azure-devops",
         "gitcafe",
         "pushin",
+        "sourcehut",
         "tangled",
         "artifacts",
       ],
@@ -69,17 +72,17 @@ export function forgesToolSchemas() {
   /** Repository tools take the owner inside `repo` as readily as on its own field. */
   const owner = Type.Optional(
     Type.String({
-      description: "Owner for an unqualified repo",
+      description: "Owner for an unqualified repo. On SourceHut, use ~user.",
       minLength: 1,
     }),
   );
   /** Listing an account's repositories has no repo to carry the owner. */
   const accountOwner = Type.String({
-    description: "Repository owner or organization",
+    description: "Repository owner or organization. On SourceHut, use ~user.",
     minLength: 1,
   });
   const repo = Type.String({
-    description: "owner/name, or name with owner",
+    description: "owner/name, or name with owner. On SourceHut, use ~user/name.",
     minLength: 1,
   });
   const contributionTemplateKind = Type.Unsafe<"issue" | "pull_request">({
