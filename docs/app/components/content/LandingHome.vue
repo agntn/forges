@@ -109,23 +109,18 @@ const { samples, paused, current, step } = useLandingForge();
             <code class="forges-code">per_page</code>. Each provider keeps that to itself and maps
             its raw responses onto the shared types. GitBucket speaks the GitHub API, so it's the
             GitHub provider with a <code class="forges-code">baseURL</code>. Forgejo and Codeberg
-            are Gitea the same way.
-          </p>
-          <p class="mt-4 text-sm leading-6 text-muted">
-            Bitbucket says workspace where everyone else says owner, and has no issues to read at
-            all. Gitee numbers its issues with letters, like ICK440, and forges leaves them that
-            way. Azure DevOps hides each repository one level deeper, so its owner is the
-            organization and the project together.
-          </p>
-          <p class="mt-4 text-sm leading-6 text-muted">
-            GitCafe stacks pull requests, and forges serves each cup on its own, a regular pull
-            request with its own branches. Pushin.eu speaks GitHub with a European accent, and keeps
-            its clones next door on git.pushin.eu. Looking for a pull request on SourceHut? Check
-            the mail. A patchset on the list is a pull request here.
-          </p>
-          <p class="mt-4 text-sm leading-6 text-muted">
+            are Gitea the same way. Bitbucket says workspace where everyone else says owner, and has
+            no issues to read at all. Gitee numbers its issues with letters, like ICK440, and forges
+            leaves them that way. Azure DevOps hides each repository one level deeper, so its owner
+            is the organization and the project together. GitCafe stacks pull requests, and forges
+            serves each cup on its own, a regular pull request with its own branches. Pushin.eu
+            speaks GitHub with a European accent, and keeps its clones next door on git.pushin.eu.
             Cloudflare Artifacts gets a class of its own: plain Git storage with a Bearer token and
             no forge on top. And your own forge is one class away.
+          </p>
+          <p class="mt-4 text-sm leading-6 text-muted">
+            Looking for a pull request on SourceHut? Check the mail. A patchset on the list is a
+            pull request here.
           </p>
           <p class="landing-entry">
             <span class="console-tag">Import</span>
