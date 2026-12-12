@@ -16,8 +16,8 @@ Docs and an explorer for the same calls: [forges.agntn.dev](https://forges.agntn
 ## ✨ Features
 
 - 🧩 **One `Provider` for every forge.** GitHub, GitLab, Gitea, Bitbucket,
-  Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket, SourceHut
-  and Cursor Origin (experimental). Same `repos.get`, same `PullRequest`.
+  Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled, GitBucket, SourceHut,
+  Cloudflare Artifacts and Cursor Origin (experimental). Same `repos.get`.
 - 🔑 **It finds the token.** Explicit value, then env, then `gh` or `glab`, then the CLI config file. First hit wins.
 - 📦 **Loads one platform.** `createProvider("github")` is async. It imports GitHub and leaves GitLab on disk.
 - 🆔 **IDs are strings.** Even when the API sent a number. A count the forge withholds is missing, not `0`.

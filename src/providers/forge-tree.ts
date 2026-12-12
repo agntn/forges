@@ -35,7 +35,7 @@ export async function findTreeEntry(listing: ForgeListing<TreeEntry>, path: stri
   }
   if (truncated(listing)) {
     throw new ForgesError("The forge truncated the directory before the path could be verified", {
-      status: 413,
+      status: 422,
     });
   }
   return undefined;

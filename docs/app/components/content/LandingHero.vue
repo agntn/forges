@@ -30,9 +30,9 @@ const { copied, copy } = useCopied();
       <h1 class="hero-title">One API. <span>Every forge.</span></h1>
       <p class="hero-lead">
         GitHub, GitLab, Gitea, Bitbucket, Gitee, Azure DevOps, GitCafe, Pushin.eu, Tangled,
-        GitBucket, SourceHut and Cursor Origin (experimental) behind one TypeScript provider.
-        Repositories, issues, pull requests, review threads, commits and CI come back in the same
-        shape, and the token is found for you. Library, MCP server or Pi extension, your pick.
+        GitBucket, SourceHut, Cloudflare Artifacts and Cursor Origin (experimental). Same
+        <code>repos.get</code> on all of them. Issues, pull requests, review threads and CI where
+        the forge supports them. Library, MCP server or Pi extension, your pick.
       </p>
 
       <dl class="hero-metrics">

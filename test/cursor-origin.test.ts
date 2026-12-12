@@ -89,16 +89,19 @@ describe("Cursor Origin", () => {
 
   it("distinguishes a capped directory from a missing file", async () => {
     const partial = { tree: [{ path: "a", type: "blob" }], truncated: true };
-    const { provider } = serve(partial, partial, partial, { tree: [] });
+    const { provider } = serve(partial, partial, partial, partial, { tree: [] });
     await expect(provider.repos.readContents(repo, { ref: sha, path: "" })).resolves.toMatchObject({
       entries: [{ path: "a" }],
       entriesComplete: null,
     });
     for (const path of ["b", "src/b"]) {
       await expect(provider.repos.readContents(repo, { ref: sha, path })).rejects.toMatchObject({
-        status: 413,
+        status: 422,
       });
     }
+    await expect(
+      provider.repos.searchFile(repo, { ref: sha, path: "b", query: "needle" }),
+    ).resolves.toMatchObject({ sha, complete: false, skipped: "unreadable" });
     await expect(provider.repos.readContents(repo, { ref: sha, path: "b" })).rejects.toMatchObject({
       status: 404,
     });
