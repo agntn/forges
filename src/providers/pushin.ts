@@ -105,7 +105,8 @@ export class PushinProvider extends ForgeBackedProvider {
         fallbackBaseURL: "https://pushin.eu/api/v1",
         apiPath: "/api/v1",
       }),
-      token: config.token ?? "",
+      token: config.token,
+      fetch: config.fetch,
     });
   }
 

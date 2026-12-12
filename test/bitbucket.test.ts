@@ -473,6 +473,29 @@ describe("conversation comments", () => {
     expect(sent(fetch, 1).url.searchParams.get("q")).toBe("(deleted=false) AND (inline.path=null)");
   });
 
+  it("keeps a signed next link across renewal but not across providers", async () => {
+    let token = "first";
+    const fetch = serve(
+      at(`${PULL}/comments`, (url) =>
+        url.searchParams.get("page") === "2"
+          ? Response.json({ values: [comments[8]] })
+          : Response.json({ values: [comments[2]], next: `${PULL}/comments?page=2` }),
+      ),
+    );
+    const config = { token: () => token, fetch };
+    const bitbucket = await createProvider("bitbucket", config);
+    const first = await bitbucket.pullRequests.listComments(pull);
+    const options = { cursor: first.nextCursor };
+    token = "second";
+    const other = await createProvider("bitbucket", config);
+    await expect(other.pullRequests.listComments(pull, options)).rejects.toMatchObject({
+      status: 400,
+    });
+    const next = await bitbucket.pullRequests.listComments(pull, options);
+    expect(next.items[0]?.id).toBe("672168187");
+    expect(sent(fetch, 1).headers.get("authorization")).toBe("Bearer second");
+  });
+
   it("caps a page at the 100 rows Bitbucket serves", async () => {
     const fetch = serve(at(`${PULL}/comments`, () => Response.json({ values: [] })));
 

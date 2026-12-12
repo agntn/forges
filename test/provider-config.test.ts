@@ -62,11 +62,84 @@ describe.each(providers)("%s", (platform, Provider) => {
   });
 });
 
+it("renews a GitHub token between a model read and a raw request", async () => {
+  const token = vi.fn().mockReturnValueOnce("first").mockResolvedValue("second");
+  const calls: [string, string | null][] = [];
+  const github = await createProvider("github", {
+    token,
+    fetch: async (url, init) => {
+      const path = new URL(url).pathname;
+      calls.push([path, new Headers(init?.headers).get("authorization")]);
+      return Response.json(path === "/user" ? { id: 1, login: "octo" } : { number: 7, labels: [] });
+    },
+  });
+  expect(token).not.toHaveBeenCalled();
+  await expect(github.users.authenticated()).resolves.toMatchObject({ login: "octo" });
+  await expect(github.issues.get({ owner: "org", repo: "repo", number: 7 })).resolves.toMatchObject(
+    { number: 7 },
+  );
+  expect(calls).toEqual([
+    ["/user", "Bearer first"],
+    ["/repos/org/repo/issues/7", "Bearer second"],
+  ]);
+});
+
+it("keeps cached discussions across renewal without sharing them with another provider", async () => {
+  let token = "first";
+  const reads: (string | null)[] = [];
+  const config: ProviderConfig = {
+    token: () => token,
+    fetch: async (url, init) => {
+      if (!url.includes("/discussions/")) return Response.json({ id: 12 });
+      reads.push(new Headers(init?.headers).get("authorization"));
+      return Response.json({ id: "discussion", notes: [] });
+    },
+  };
+  const gitlab = await createProvider("gitlab", config);
+  const ref = { owner: "org", repo: "repo", number: 7 };
+  const options = { threadId: "discussion" };
+  await gitlab.threads.get(ref, options);
+  token = "second";
+  await gitlab.threads.get(ref, options);
+  const other = await createProvider("gitlab", config);
+  await other.threads.get(ref, options);
+  expect(reads).toEqual(["Bearer first", "Bearer second"]);
+});
+
+it("won't fall back to a local login when renewal fails", async () => {
+  const fetch = vi.fn();
+  const github = await createProvider("github", { token: () => "", fetch });
+  await expect(github.users.authenticated()).rejects.toThrow("non-empty string");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("keeps a custom transport's 404 even when the response body breaks", async () => {
+  const github = await createProvider("github", {
+    token: "",
+    fetch: async () => {
+      const body = new ReadableStream({
+        start: (controller) => controller.error(new Error("cut")),
+      });
+      return new Response(body, { status: 404 });
+    },
+  });
+  await expect(github.users.get("missing")).rejects.toMatchObject({ status: 404 });
+});
+
+it.each(["bitbucket", "tangled"] as const)(
+  "refuses a callback for a %s password",
+  async (platform) => {
+    await expect(
+      createProvider(platform, { username: "octo", token: () => "unused" }),
+    ).rejects.toMatchObject({ status: 400, platform });
+  },
+);
+
 it("lists the known keys when no key is a near match", async () => {
   await expect(
     createProvider("github", { token: "x", host: "https://git.example.test" } as ProviderConfig),
   ).rejects.toThrow(
-    'Unknown provider config key "host". Known keys: baseURL, token, username, accountId, cache, gitlab',
+    'Unknown provider config key "host". Known keys: baseURL, token, fetch, username, accountId, cache, gitlab',
   );
 });
 

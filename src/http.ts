@@ -209,7 +209,14 @@ function delay(ms: number, signal: AbortSignal | undefined): Promise<void> {
 
 /** Fetch for every `forges` provider here: a refusal with a cut body keeps its status. */
 export const forgeFetch: FetchLike = async (input, init) => {
-  const response = await globalThis.fetch(input, init);
+  return preserveStatus(await globalThis.fetch(input, init));
+};
+
+export function providerFetch(transport: FetchLike): FetchLike {
+  return async (input, init) => preserveStatus(await transport(input, init));
+}
+
+async function preserveStatus(response: Response): Promise<Response> {
   if (response.status < 400 || response.status > 599 || response.body === null) return response;
   let text = "";
   try {
@@ -222,7 +229,7 @@ export const forgeFetch: FetchLike = async (input, init) => {
     statusText: response.statusText,
     headers: response.headers,
   });
-};
+}
 
 /** One request for {@link rawFetch}: the URL and the options the client takes with it. */
 export interface RawRequest<R extends ResponseType = ResponseType> extends RequestOptions<R> {

@@ -212,7 +212,7 @@ export class AzureDevOpsProvider extends ForgeBackedProvider {
    */
   constructor(config: ProviderConfig) {
     assertProviderConfig(config, PLATFORM);
-    super(PLATFORM, { apiBaseURL: SERVICE, token: config.token ?? "" });
+    super(PLATFORM, { apiBaseURL: SERVICE, token: config.token, fetch: config.fetch });
     this.#organization = organizationOf(config.baseURL);
     if (config.baseURL && this.#organization === undefined) {
       throw new ForgesError(

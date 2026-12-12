@@ -735,7 +735,7 @@ export class GiteaProvider extends ForgeBackedProvider<GiteaRawTypes> {
       fallbackBaseURL: "https://gitea.com/api/v1",
       apiPath: "/api/v1",
     });
-    super(PLATFORM, { apiBaseURL: baseURL, token: config.token ?? "" });
+    super(PLATFORM, { apiBaseURL: baseURL, token: config.token, fetch: config.fetch });
     this.apiBaseURL = baseURL;
   }
 

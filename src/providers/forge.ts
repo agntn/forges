@@ -54,10 +54,12 @@ import {
 } from "./forge-model.ts";
 import { ForgesError, normalizeError, NotFoundError, withHint } from "../errors.ts";
 import { quoted } from "../issue-fields.ts";
+import { currentToken } from "../provider-config.ts";
 import {
   createForgeClient,
   credentialScope,
   forgeFetch,
+  providerFetch,
   toFetchError,
   type HttpClient,
 } from "../http.ts";
@@ -89,6 +91,7 @@ import type {
   ListThreadOptions,
   Owner,
   PullRequest,
+  ProviderConfig,
   PullRequestCheck,
   PullRequestFile,
   ListCiJobsOptions,
@@ -119,7 +122,7 @@ const DEFAULT_PER_PAGE = 30;
 /** What every `forges` factory here is opened with. */
 export interface ForgeOptions {
   baseUrl: string;
-  auth: { type: "anonymous" } | { type: "token"; token: string };
+  auth: { type: "anonymous" } | { type: "token"; token: NonNullable<ProviderConfig["token"]> };
   userAgent: string;
   fetch: typeof forgeFetch;
 }
@@ -161,7 +164,8 @@ export abstract class ForgeBackedProvider<
   protected readonly client: HttpClient;
   readonly #platform: string;
   readonly #apiBaseURL: string;
-  readonly #token: string;
+  readonly #token: NonNullable<ProviderConfig["token"]>;
+  readonly #fetch: typeof forgeFetch;
   readonly #cursorKey: Uint8Array;
   #forge: Promise<Forge> | undefined;
   #refreshed: Promise<unknown> | undefined;
@@ -171,17 +175,22 @@ export abstract class ForgeBackedProvider<
     platform: string,
     {
       apiBaseURL,
-      token,
+      token = "",
+      fetch,
       issueKeys,
-    }: Readonly<{ apiBaseURL: string; token: string; issueKeys?: boolean }>,
+    }: Readonly<
+      Pick<ProviderConfig, "token" | "fetch"> & { apiBaseURL: string; issueKeys?: boolean }
+    >,
   ) {
     super(platform, { issueKeys });
     this.#platform = platform;
     this.#apiBaseURL = apiBaseURL;
-    this.#token = token;
-    this.#cursorKey = sha256(Buffer.from(JSON.stringify(["cursor", platform, apiBaseURL, token])));
+    this.#token = typeof token === "function" ? () => currentToken(token, platform) : token;
+    this.#fetch = fetch ? providerFetch(fetch) : forgeFetch;
+    const scope = typeof token === "function" || fetch ? crypto.randomUUID() : token;
+    this.#cursorKey = sha256(Buffer.from(JSON.stringify(["cursor", platform, apiBaseURL, scope])));
     this.client = createForgeClient(() => this.#open(), {
-      scope: credentialScope(apiBaseURL, token),
+      scope: credentialScope(apiBaseURL, scope),
     });
   }
 
@@ -244,7 +253,7 @@ export abstract class ForgeBackedProvider<
     return ciJobFromModel(job, runId);
   }
 
-  /** Keyed by endpoint and token. No token, no credential to aim, so the key needn't be secret. */
+  /** Custom credentials and transports keep their cursors on this instance. */
   protected override cursorKey(): Uint8Array {
     return this.#cursorKey;
   }
@@ -301,7 +310,7 @@ export abstract class ForgeBackedProvider<
           baseUrl: this.#apiBaseURL,
           auth: this.#token === "" ? { type: "anonymous" } : { type: "token", token: this.#token },
           userAgent: `forges/${version}`,
-          fetch: forgeFetch,
+          fetch: this.#fetch,
         }),
       )
       .catch((error: unknown) => {

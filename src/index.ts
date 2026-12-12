@@ -133,8 +133,7 @@ const providers: Record<ProviderPlatform, () => Promise<ProviderConstructor>> = 
  * `artifacts` takes a Cloudflare token and account instead: from the config,
  * then `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, then the cf CLI session.
  *
- * The provider module loads only after a token is resolved, so a missing
- * credential fails before any platform code is parsed.
+ * A token function runs on demand, not at construction.
  */
 export async function createProvider(
   platform: ProviderPlatform,
@@ -147,6 +146,11 @@ export async function createProvider(
     );
   }
   assertProviderConfig(config, platform);
+
+  if (typeof config?.token === "function") {
+    const ProviderClass = await providers[platform]();
+    return new ProviderClass(config);
+  }
 
   if (platform === "artifacts") {
     const { accountId } = await resolveCloudflareCredential({

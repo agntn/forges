@@ -142,6 +142,24 @@ describe("createProvider", () => {
     expect(headers.get("authorization")).toBe("Bearer cf-token");
   });
 
+  it("sends the current token through the supplied transport", async () => {
+    let token = "first";
+    const seen: (string | null)[] = [];
+    const artifacts = await createProvider("artifacts", {
+      accountId: ACCOUNT,
+      token: () => token,
+      fetch: async (_url, init) => {
+        seen.push(new Headers(init?.headers).get("authorization"));
+        return envelope(repository());
+      },
+    });
+    const ref = { owner: "tools", repo: "notes" };
+    await artifacts.repos.get(ref);
+    token = "second";
+    await artifacts.repos.get(ref);
+    expect(seen).toEqual(["Bearer first", "Bearer second"]);
+  });
+
   it("keeps the account the credential chain settled on", async () => {
     mocks.resolve.mockResolvedValue({ token: "session", accountId: ACCOUNT, source: "cli" });
     const fetch = serve(at(REPO_URL, () => envelope(repository())));

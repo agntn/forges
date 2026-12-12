@@ -622,7 +622,7 @@ export class GitLabProvider extends ForgeBackedProvider<GitLabRawTypes> {
       fallbackBaseURL: "https://gitlab.com/api/v4",
       apiPath: "/api/v4",
     });
-    super("gitlab", { apiBaseURL, token: config.token ?? "" });
+    super("gitlab", { apiBaseURL, token: config.token, fetch: config.fetch });
     this.apiBaseURL = apiBaseURL;
 
     this.projectIdCacheMax = normalizePositiveInteger(

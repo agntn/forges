@@ -63,7 +63,8 @@ export class GiteeProvider extends ForgeBackedProvider {
         fallbackBaseURL: "https://gitee.com/api/v5",
         apiPath: "/api/v5",
       }),
-      token: config.token ?? "",
+      token: config.token,
+      fetch: config.fetch,
       issueKeys: true,
     });
   }

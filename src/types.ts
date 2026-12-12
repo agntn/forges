@@ -1051,7 +1051,10 @@ export interface ReplyThreadInput {
  */
 export interface ProviderConfig {
   baseURL?: string;
-  token?: string;
+  /** Renew the token, not the account or its permissions. */
+  token?: string | (() => string | Promise<string>);
+  /** Receives the signed request, including its abort signal. */
+  fetch?: (input: string, init?: RequestInit) => Promise<Response>;
   /** Email a Bitbucket API token logs in with. Only `bitbucket` reads it. */
   username?: string;
   /** Cloudflare account that owns the Artifacts namespaces. Only `artifacts` reads it. */
