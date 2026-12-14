@@ -15,7 +15,7 @@ catalogs:
     "@agntn/tools": 0.4.2
     "@modelcontextprotocol/server": 2.4.0
     better-sqlite3: 12.11.1
-    docus: 5.15.0
+    docus: 5.15.1
     forges: 0.4.1
     h3: 1.15.11
     nitropack: 2.13.6
@@ -32,16 +32,16 @@ catalogs:
     "@iconify-json/vscode-icons": 1.2.100
     "@modelcontextprotocol/client": 2.4.0
     "@nuxt/content": 3.17.0
-    "@nuxt/ui": 4.13.1
+    "@nuxt/ui": 4.13.2
     "@oh-my-pi/omptype": 18.4.12
     "@oh-my-pi/pi-coding-agent": 18.4.12
-    "@types/node": 24.19.2
+    "@types/node": 24.19.5
     "@vueuse/core": 15.0.0
-    ai: 7.0.177
+    ai: 7.0.189
     jiti: 2.7.0
     obuild: 0.4.45
     shiki: 4.5.0
-    typebox: 1.4.7
+    typebox: 1.4.9
     typescript: 5.9.3
     vue-tsc: 3.3.14
     wrangler: 4.152.0
