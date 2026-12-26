@@ -14,6 +14,7 @@ import {
   assertMergeInput,
   assertPullRequestUpdate,
   assertReviewInput,
+  BLOCKER_REPOSITORY,
 } from "./update-input.ts";
 import {
   readChecks,
@@ -78,6 +79,7 @@ import type {
   CreatePullRequestReviewInput,
   CreateReleaseInput,
   Issue,
+  IssueDependency,
   IssueFields,
   IssueFieldValue,
   IssueNumber,
@@ -91,6 +93,7 @@ import type {
   ListCommitOptions,
   ListContributionTemplatesOptions,
   ListEventOptions,
+  ListIssueDependenciesOptions,
   ListOptions,
   ListPullRequestChecksOptions,
   ListPullRequestFilesOptions,
@@ -921,6 +924,11 @@ export interface ListPullRequestReactionsParams extends ListReactionsParams {
 }
 
 export type ListSubIssuesParams = ListCommentsParams;
+
+export interface IssueDependencyParams extends GetRepositoryItemParams, AccountParams {
+  blocker: number;
+  blockerRepo?: string;
+}
 
 export interface SubIssueParams extends GetRepositoryItemParams, AccountParams {
   subIssue: number;
@@ -1931,6 +1939,45 @@ export async function listPullRequestEvents(
   const provider = await readProvider(params.platform);
   const events = await provider.pullRequests.listEvents(issueOf(params), eventListOptions(params));
   return eventsResult(events, params);
+}
+
+export async function listIssueDependencies(
+  args: GetRepositoryItemParams & ListIssueDependenciesOptions & AccountParams,
+): Promise<ForgesToolResult<PageResult<Omit<IssueDependency, "body">>>> {
+  const params = repositoryTarget(args);
+  const provider = await readProvider(params.platform, params.account);
+  const dependencies = await provider.issues.listDependencies(issueOf(params), {
+    direction: params.direction,
+    cursor: params.cursor,
+    perPage: params.perPage,
+  });
+  return result(summarizeIssuePage(dependencies), {
+    platform: params.platform,
+    note: "Issue bodies are omitted; use forges_issues_get with the issue's repository and number.",
+  });
+}
+
+export async function changeIssueDependency(
+  args: IssueDependencyParams,
+  { action, signal }: CallOptions & { action: "addDependency" | "removeDependency" },
+): Promise<ForgesToolResult<Issue>> {
+  const params = repositoryTarget(args);
+  if (params.blockerRepo !== undefined && !BLOCKER_REPOSITORY.test(params.blockerRepo)) {
+    throw new ForgesError("Pass blockerRepo as owner/name or omit it for the same repository", {
+      status: 400,
+      platform: params.platform,
+    });
+  }
+  const target =
+    params.blockerRepo === undefined
+      ? params
+      : repositoryTarget({ platform: params.platform, repo: params.blockerRepo });
+  const blocker = { owner: target.owner, repo: target.repo, number: params.blocker, signal };
+  return withCredentialOperation(params.platform, async () => {
+    const provider = await authenticatedProvider(params.platform, params.account);
+    const issue = await provider.issues[action](issueOf(params), blocker);
+    return result(issue, { platform: params.platform });
+  });
 }
 
 export async function listSubIssues(

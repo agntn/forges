@@ -269,6 +269,8 @@ export interface Issue {
   type?: string | null;
   /** Field name to value. Missing where the forge has no issue fields. */
   fields?: Record<string, IssueFieldValue>;
+  /** Open blockers. A missing count isn't zero. */
+  openBlockers?: number;
 }
 
 /** Text, a YYYY-MM-DD date or an option name; a number; or a multi-select's option names. */
@@ -950,6 +952,25 @@ export interface IssueRef extends RepoRef {
   number: IssueNumber;
 }
 
+/** A linked issue, even after it closes. */
+export interface IssueDependency extends Issue {
+  /** The linked issue's own `owner/name`. */
+  repository: string;
+}
+
+/** Cancellation stops the lookups, not a write already sent. */
+export interface IssueDependencyInput extends IssueRef {
+  signal?: AbortSignal;
+}
+
+/** Which side of the link to read. */
+export interface ListIssueDependenciesOptions {
+  /** Defaults to `blocked_by`: what's holding this issue up? */
+  direction?: "blocked_by" | "blocking";
+  cursor?: string;
+  perPage?: number;
+}
+
 /** A child of a parent issue, which may live in another repository of the same owner. */
 export interface SubIssue extends Issue {
   /** `owner/name` of the repository the child lives in. */
@@ -1238,6 +1259,15 @@ export interface IssueResource {
   addSubIssue(issue: IssueRef, input: AddSubIssueInput): Promise<Issue>;
   /** Takes a child off `issue`, leaving it an ordinary issue, and returns the parent. */
   removeSubIssue(issue: IssueRef, input: SubIssueInput): Promise<Issue>;
+  /** Lists blockers or the issues waiting on this one. */
+  listDependencies?(
+    issue: IssueRef,
+    options?: ListIssueDependenciesOptions,
+  ): Promise<PageResult<IssueDependency>>;
+  /** Marks `issue` as blocked by `blocker`, even across repositories. */
+  addDependency?(issue: IssueRef, blocker: IssueDependencyInput): Promise<Issue>;
+  /** Drops the link without closing either issue. */
+  removeDependency?(issue: IssueRef, blocker: IssueDependencyInput): Promise<Issue>;
   /** Moves the issue to `target` and returns it there, under its new number. */
   transfer(issue: IssueRef, target: RepoRef): Promise<Issue>;
 }

@@ -11,6 +11,8 @@ const writes = [
   "forges_issues_transfer",
   "forges_issues_sub_issues_add",
   "forges_issues_sub_issues_remove",
+  "forges_issues_dependencies_add",
+  "forges_issues_dependencies_remove",
   "forges_issues_comments_create",
   "forges_issues_comments_update",
   "forges_issues_comments_delete",
@@ -47,6 +49,9 @@ describe("tool effects", () => {
     expect(getToolEffect("forges_pull_requests_reviews_dismiss")).toBe("remoteUpdate");
     expect(getToolEffect("forges_threads_resolve")).toBe("remoteState");
     expect(getToolEffect("forges_issues_sub_issues")).toBe("hostedRead");
+    expect(getToolEffect("forges_issues_dependencies")).toBe("hostedRead");
+    expect(getToolEffect("forges_issues_dependencies_add")).toBe("remoteState");
+    expect(getToolEffect("forges_issues_dependencies_remove")).toBe("remoteState");
     expect(getToolEffect("forges_issues_events")).toBe("hostedRead");
     expect(getToolEffect("forges_pull_requests_events")).toBe("hostedRead");
     expect(getToolEffect("forges_issues_sub_issues_add")).toBe("remoteState");
@@ -69,6 +74,16 @@ describe("tool effects", () => {
       );
     },
   );
+
+  it("shows which issue blocks which before a write", () => {
+    const args = { repo: "org/app", number: 4, blockerRepo: "team/lib", blocker: 9 };
+    const call = renderToolCall(
+      { name: "forges_issues_dependencies_add", label: "Add Issue Blocker", args, options: {} },
+      {},
+    );
+    expect(call).toContain("org/app#4");
+    expect(call).toContain("blocked by team/lib#9");
+  });
 
   it("renders every registered effect consistently without executing tools", () => {
     for (const name of Object.keys(toolEffects)) {

@@ -3,7 +3,7 @@ import { MAX_BATCH_ITEMS } from "./batch.ts";
 import { DEFAULT_WINDOW_CHARS, MAX_BODY_PREVIEW_CHARS, MAX_WINDOW_CHARS } from "./text-window.ts";
 import { THREAD_EVENT_KINDS } from "./thread-event.ts";
 import type { PullRequestReviewEvent, ThreadEventKind } from "./types.ts";
-import { MAX_REVIEW_COMMENTS } from "./update-input.ts";
+import { BLOCKER_REPOSITORY, MAX_REVIEW_COMMENTS } from "./update-input.ts";
 
 const commonPlatforms = [
   "github",
@@ -833,6 +833,37 @@ export function forgesToolSchemas() {
     cursor,
     perPage,
   });
+  const listIssueDependenciesParameters = closed({
+    platform,
+    owner,
+    repo,
+    account,
+    number: Type.Integer({ description: "Issue number", minimum: 1 }),
+    direction: Type.Optional(
+      Type.Unsafe<"blocked_by" | "blocking">({
+        type: "string",
+        enum: ["blocked_by", "blocking"],
+        default: "blocked_by",
+        description: "blocked_by lists blockers. blocking lists issues this issue blocks.",
+      }),
+    ),
+    cursor,
+    perPage,
+  });
+  const issueDependencyParameters = closed({
+    platform,
+    owner,
+    repo,
+    number: Type.Integer({ description: "Number of the blocked issue", minimum: 1 }),
+    blocker: Type.Integer({ description: "Number of the blocking issue", minimum: 1 }),
+    blockerRepo: Type.Optional(
+      Type.String({
+        description: "Blocker's owner/name. Omit for the same repository.",
+        pattern: BLOCKER_REPOSITORY.source,
+      }),
+    ),
+    account,
+  });
   const transferIssueParameters = closed({
     platform,
     owner,
@@ -1254,6 +1285,8 @@ export function forgesToolSchemas() {
     listSubIssuesParameters,
     addSubIssueParameters,
     removeSubIssueParameters,
+    listIssueDependenciesParameters,
+    issueDependencyParameters,
     transferIssueParameters,
     createCommentParameters,
     updateCommentParameters,

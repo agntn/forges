@@ -11,6 +11,8 @@ import type {
 
 const MAX_LABELS = 100;
 export const MAX_REVIEW_COMMENTS = 50;
+/** A blocker outside this repo needs both names. */
+export const BLOCKER_REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9_-]*\/\.*[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
 
 /** The input field a refusal names, and the platform it came from. */
 interface Field {

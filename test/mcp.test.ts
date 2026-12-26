@@ -53,6 +53,9 @@ const mocks = vi.hoisted(() => {
     get: vi.fn(),
     create: vi.fn(),
     getFields: vi.fn(),
+    listDependencies: vi.fn(),
+    addDependency: vi.fn(),
+    removeDependency: vi.fn(),
     listReactions: vi.fn(),
   };
   const pullRequests = {
@@ -156,6 +159,9 @@ const toolNames = [
   "forges_issues_sub_issues",
   "forges_issues_sub_issues_add",
   "forges_issues_sub_issues_remove",
+  "forges_issues_dependencies",
+  "forges_issues_dependencies_add",
+  "forges_issues_dependencies_remove",
   "forges_pull_requests_list",
   "forges_pull_requests_search_global",
   "forges_pull_requests_search",
@@ -201,6 +207,8 @@ const writingTools = new Set([
   "forges_issues_transfer",
   "forges_issues_sub_issues_add",
   "forges_issues_sub_issues_remove",
+  "forges_issues_dependencies_add",
+  "forges_issues_dependencies_remove",
   "forges_issues_comments_create",
   "forges_issues_comments_update",
   "forges_issues_comments_delete",
@@ -1917,6 +1925,108 @@ describe("forges MCP server", () => {
     });
   });
 
+  it("pages through issues blocked by this issue, including closed links across repos", async () => {
+    const dependency = { number: 9, repository: "team/lib", state: "closed", openBlockers: 0 };
+    mocks.issues.listDependencies.mockResolvedValue({
+      items: [{ ...dependency, body: "private details" }],
+      hasNextPage: true,
+      nextCursor: "3",
+    });
+    const client = await connectTestClient();
+    const options = { direction: "blocking", cursor: "2", perPage: 1 };
+    const response = await client.callTool({
+      name: "forges_issues_dependencies",
+      arguments: { repo: "org/app", number: 4, ...options },
+    });
+    expect(mocks.issues.listDependencies).toHaveBeenCalledWith(
+      { owner: "org", repo: "app", number: 4 },
+      options,
+    );
+    expect(JSON.parse(text(response.content)).result).toEqual({
+      items: [dependency],
+      hasNextPage: true,
+      nextCursor: "3",
+    });
+  });
+
+  it("checks a private link as the writer without falling back to another login", async () => {
+    const client = await connectTestClient();
+    const name = "forges_issues_dependencies";
+    const args = { repo: "org/app", number: 4, account: "hubot" };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "octocat" });
+    const refused = await client.callTool({ name, arguments: args });
+    expect(refused.isError).toBe(true);
+    expect(text(refused.content)).toContain('belongs to "octocat"');
+    expect(mocks.issues.listDependencies).not.toHaveBeenCalled();
+
+    const link = { repository: "team/lib", number: 9, state: "closed" };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "hubot" });
+    mocks.issues.listDependencies.mockResolvedValueOnce({ items: [link], hasNextPage: false });
+    const listed = await client.callTool({ name, arguments: args });
+    expect(JSON.parse(text(listed.content)).result.items).toEqual([link]);
+  });
+
+  it("links a blocker under another owner and unlinks a local blocker by number", async () => {
+    mocks.users.authenticated.mockResolvedValue({ id: "1", login: "octocat" });
+    mocks.issues.addDependency.mockResolvedValue({ number: 4, openBlockers: 2 });
+    mocks.issues.removeDependency.mockResolvedValue({ number: 4, openBlockers: 1 });
+    const client = await connectTestClient();
+    const issue = { owner: "org", repo: "app", number: 4 };
+    const args = { ...issue, account: "octocat", blocker: 9 };
+    const added = await client.callTool({
+      name: "forges_issues_dependencies_add",
+      arguments: { ...args, blockerRepo: "team/lib" },
+    });
+    expect(mocks.issues.addDependency).toHaveBeenCalledWith(issue, {
+      owner: "team",
+      repo: "lib",
+      number: 9,
+      signal: expect.any(AbortSignal),
+    });
+    expect(JSON.parse(text(added.content))).toMatchObject({ result: { openBlockers: 2 } });
+
+    const removed = await client.callTool({
+      name: "forges_issues_dependencies_remove",
+      arguments: args,
+    });
+    expect(mocks.issues.removeDependency).toHaveBeenCalledWith(issue, {
+      ...issue,
+      number: 9,
+      signal: expect.any(AbortSignal),
+    });
+    expect(JSON.parse(text(removed.content))).toMatchObject({ result: { openBlockers: 1 } });
+  });
+
+  it.each(["lib", "/lib", "team/", "team/lib/extra", "team/ lib", "team/.."])(
+    "refuses blockerRepo %s before attempting a write",
+    async (blockerRepo) => {
+      const client = await connectTestClient();
+      const response = await client.callTool({
+        name: "forges_issues_dependencies_add",
+        arguments: { repo: "org/app", number: 4, blocker: 9, blockerRepo },
+      });
+      expect(response.isError).toBe(true);
+      expect(text(response.content)).toContain("blockerRepo");
+      const add = forgesTools().find((tool) => tool.name === "forges_issues_dependencies_add")!;
+      await expect(
+        add.execute({ repo: "org/app", number: 4, blocker: 9, blockerRepo }, {}),
+      ).rejects.toThrow("blockerRepo");
+      expect(mocks.issues.addDependency).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a blocker linked if the active account differs", async () => {
+    mocks.users.authenticated.mockResolvedValue({ id: "1", login: "octocat" });
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "forges_issues_dependencies_remove",
+      arguments: { repo: "org/app", number: 4, blocker: 9, account: "hubot" },
+    });
+    expect(response.isError).toBe(true);
+    expect(text(response.content)).toContain('belongs to "octocat"');
+    expect(mocks.issues.removeDependency).not.toHaveBeenCalled();
+  });
+
   it("bounds list output by dropping issue bodies and saying where to read one", async () => {
     const body = "x".repeat(4096);
     mocks.issues.list.mockResolvedValue({
@@ -1927,6 +2037,7 @@ describe("forges MCP server", () => {
           title: "Bug",
           body,
           state: "open",
+          openBlockers: 0,
           labels: [],
           author: { login: "oritwoen" },
         },
@@ -1944,7 +2055,7 @@ describe("forges MCP server", () => {
     expect(answer).not.toContain(body);
     expect(JSON.parse(answer)).toMatchObject({
       note: "Issue bodies are omitted from list output; use forges_issues_get to read one body.",
-      result: { items: [{ number: 1, title: "Bug" }] },
+      result: { items: [{ number: 1, title: "Bug", openBlockers: 0 }] },
     });
   });
 

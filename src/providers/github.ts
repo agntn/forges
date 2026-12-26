@@ -60,6 +60,8 @@ import type {
   ContributionTemplateSummary,
   AddSubIssueInput,
   Issue,
+  IssueDependency,
+  IssueDependencyInput,
   IssueFields,
   IssueFieldValue,
   IssueRef,
@@ -67,6 +69,7 @@ import type {
   SubIssue,
   SubIssueInput,
   ListCommentOptions,
+  ListIssueDependenciesOptions,
   PullRequest,
   ClosingIssue,
   PullRequestCheck,
@@ -384,6 +387,7 @@ interface GitHubIssue {
   draft?: boolean;
   type?: GitHubIssueTypeValue;
   issue_field_values?: GitHubIssueFieldValue[] | null;
+  issue_dependencies_summary?: { blocked_by: number; total_blocked_by: number } | null;
 }
 
 interface GitHubIssueSearchResponse {
@@ -731,6 +735,8 @@ function comparisonStatus(status: string): CommitComparisonStatus | null {
 const RENAME_UNCHECKED =
   "GitHub search doesn't follow renames, and reading the repository for its current name failed too.";
 
+const BLOCKER_LINKED = "This issue is already linked as a blocker";
+
 function githubSearchQualifierSegment(value: string, field: string): string {
   encodePathSegment(value, field);
   if (/[\s:'"]/u.test(value)) {
@@ -751,13 +757,15 @@ function issuePath({ owner, repo, number }: IssueRef): string {
   return `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/issues/${encodePathSegment(number, "Number")}`;
 }
 
-/** Type and fields only where the payload carries them: GitBucket and older hosts send neither. */
-function issueMetadata(raw: GitHubIssue): Pick<Issue, "type" | "fields"> {
+/** Older hosts omit metadata, including the blocker count. */
+function issueMetadata(raw: GitHubIssue): Pick<Issue, "type" | "fields" | "openBlockers"> {
   const type = issueTypeName(raw.type);
   const fields = issueFieldValues(raw.issue_field_values);
+  const openBlockers = raw.issue_dependencies_summary?.blocked_by;
   return {
     ...(type !== undefined && { type }),
     ...(fields !== undefined && { fields }),
+    ...(typeof openBlockers === "number" && { openBlockers }),
   };
 }
 
@@ -1282,9 +1290,9 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     };
   }
 
-  /** Search sends a pull request's type and fields as null, and a pull request has neither. */
+  /** Search mixes issue metadata into pull requests. */
   private mapPullRequestSearchItem(raw: GitHubIssue): PullRequestSearchItem {
-    const { type: _type, fields: _fields, ...issue } = this.mapIssue(raw);
+    const { type: _type, fields: _fields, openBlockers: _blockers, ...issue } = this.mapIssue(raw);
     return {
       ...issue,
       number: raw.number,
@@ -2209,19 +2217,20 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     }
   }
 
-  protected override async getIssue({
-    owner,
-    repo,
-    number: issueNumber,
-  }: IssueRef): Promise<Issue> {
+  protected override async getIssue(issue: IssueRef): Promise<Issue> {
+    return this.mapIssue(await this.#readIssue(issue));
+  }
+
+  async #readIssue(issue: IssueRef, signal?: AbortSignal): Promise<GitHubIssue> {
     try {
-      const data = await this.client<GitHubIssue>(
-        `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/issues/${encodePathSegment(issueNumber, "Number")}`,
-      );
+      const url = issuePath(issue);
+      const data = signal
+        ? await this.client<GitHubIssue>(url, { signal })
+        : await this.client<GitHubIssue>(url);
       if (data.pull_request !== undefined) {
-        throw wrongIssueKind({ number: issueNumber, pullRequest: false }, "github");
+        throw wrongIssueKind({ number: issue.number, pullRequest: false }, "github");
       }
-      return this.mapIssue(data);
+      return data;
     } catch (error) {
       throw normalizeError(error, "github");
     }
@@ -3139,28 +3148,56 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     }
   }
 
-  protected override async listSubIssues(
+  protected override listSubIssues(
     issue: IssueRef,
     options?: WithPage<ListCommentOptions>,
   ): Promise<NumberedPage<SubIssue>> {
-    try {
-      const query: Record<string, string> = {};
-      if (options?.page) query.page = String(options.page);
-      if (options?.perPage) query.per_page = String(options.perPage);
-      const [read, kind] = await Promise.allSettled([
-        rawFetch<GitHubIssue[]>(this.client, { url: `${issuePath(issue)}/sub_issues`, query }),
-        this.assertIssueKind({ ...issue, pullRequest: false }),
-      ]);
-      if (kind.status === "rejected") throw kind.reason;
-      if (read.status === "rejected") throw read.reason;
-      const { data, headers } = read.value;
-      return buildPageResult({ items: data ?? [], headers }, (raw) => ({
-        ...this.mapIssue(raw),
-        repository: repositoryFromApiUrl(raw.repository_url) ?? `${issue.owner}/${issue.repo}`,
-      }));
-    } catch (error) {
-      throw await this.subIssueError(issue, error);
+    return this.#relatedIssues(issue, { ...options, route: "sub_issues" });
+  }
+
+  protected override listIssueDependencies(
+    issue: IssueRef,
+    options?: WithPage<ListIssueDependenciesOptions>,
+  ): Promise<NumberedPage<IssueDependency>> {
+    const { direction = "blocked_by", ...page } = options ?? {};
+    return this.#relatedIssues(issue, { ...page, route: `dependencies/${direction}` });
+  }
+
+  async #relatedIssues(
+    issue: IssueRef,
+    {
+      page,
+      perPage,
+      route,
+    }: Readonly<{
+      page?: number;
+      perPage?: number;
+      route: "sub_issues" | "dependencies/blocked_by" | "dependencies/blocking";
+    }>,
+  ): Promise<NumberedPage<IssueDependency>> {
+    const query: Record<string, string> = {};
+    if (page) query.page = String(page);
+    if (perPage) query.per_page = String(perPage);
+    const [read, kind] = await Promise.allSettled([
+      rawFetch<GitHubIssue[]>(this.client, { url: `${issuePath(issue)}/${route}`, query }),
+      this.assertIssueKind({ ...issue, pullRequest: false }),
+    ]);
+    if (kind.status === "rejected") throw kind.reason;
+    if (read.status === "rejected") {
+      const feature = route === "sub_issues" ? "Sub-issues" : "Issue dependencies";
+      throw await this.#relationError(issue, { feature, error: read.reason });
     }
+    const { data, headers } = read.value;
+    return buildPageResult({ items: data ?? [], headers }, (raw) => {
+      const repository = repositoryFromApiUrl(raw.repository_url);
+      if (repository === undefined && route !== "sub_issues") {
+        throw new ForgesError(`GitHub omitted the repository for dependency #${raw.number}`, {
+          status: 502,
+          platform: "github",
+        });
+      }
+      return { ...this.mapIssue(raw), repository: repository ?? `${issue.owner}/${issue.repo}` };
+    });
   }
 
   protected override async addSubIssue(issue: IssueRef, input: AddSubIssueInput): Promise<Issue> {
@@ -3175,7 +3212,7 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
       });
       return this.mapIssue(data);
     } catch (error) {
-      throw await this.subIssueError(issue, error);
+      throw await this.#relationError(issue, { feature: "Sub-issues", error });
     }
   }
 
@@ -3188,7 +3225,117 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
       });
       return this.mapIssue(data);
     } catch (error) {
-      throw await this.subIssueError(issue, error);
+      throw await this.#relationError(issue, { feature: "Sub-issues", error });
+    }
+  }
+
+  protected override addIssueDependency(
+    issue: IssueRef,
+    blocker: IssueDependencyInput,
+  ): Promise<Issue> {
+    return this.#changeDependency(issue, { blocker, method: "POST" });
+  }
+
+  protected override removeIssueDependency(
+    issue: IssueRef,
+    blocker: IssueDependencyInput,
+  ): Promise<Issue> {
+    return this.#changeDependency(issue, { blocker, method: "DELETE" });
+  }
+
+  async #changeDependency(
+    issue: IssueRef,
+    { blocker, method }: Readonly<{ blocker: IssueDependencyInput; method: "POST" | "DELETE" }>,
+  ): Promise<Issue> {
+    const { signal } = blocker;
+    const url = `${issuePath(issue)}/dependencies/blocked_by`;
+    const [target, { id }] = await Promise.all([
+      this.#readIssue(issue, signal),
+      this.#readIssue(blocker, signal),
+    ]);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      throw new ForgesError("GitHub returned an invalid blocker id", {
+        status: 502,
+        platform: "github",
+      });
+    }
+    if (target.id === id) {
+      throw new ForgesError(`Issue ${issue.number} cannot block itself`, {
+        status: 400,
+        platform: "github",
+      });
+    }
+    let data: GitHubIssue;
+    try {
+      if (
+        method === "POST" &&
+        target.issue_dependencies_summary?.total_blocked_by !== 0 &&
+        (await this.#hasBlocker(url, { id, signal }))
+      ) {
+        throw new ForgesError(BLOCKER_LINKED, { status: 422, platform: "github" });
+      }
+      signal?.throwIfAborted();
+      data =
+        method === "POST"
+          ? await this.#postBlocker(url, id)
+          : await this.client<GitHubIssue>(`${url}/${id}`, { method });
+    } catch (error) {
+      throw await this.#relationError(issue, { feature: "Issue dependencies", error });
+    }
+
+    // Both ends can have the same issue number.
+    if (data.id === target.id) return this.mapIssue(data);
+    return this.getIssue(issue).catch((error: unknown) => {
+      throw withHint(
+        normalizeError(error, "github"),
+        "GitHub accepted the link change, but reading the blocked issue failed. Check the link before retrying.",
+      );
+    });
+  }
+
+  async #postBlocker(url: string, id: number): Promise<GitHubIssue> {
+    try {
+      return await this.client<GitHubIssue>(url, { method: "POST", body: { issue_id: id } });
+    } catch (error) {
+      if (!(error instanceof FetchError) || error.status !== 422) throw error;
+      const failure = normalizeError(error, "github");
+      // Another writer may have added this link since the first read.
+      const linked = await this.#hasBlocker(url, { id }).catch(() => {
+        throw withHint(failure, "Check whether the blocker is already linked before retrying.");
+      });
+      throw linked ? withHint(failure, BLOCKER_LINKED) : failure;
+    }
+  }
+
+  /** Closed blockers still own their links. */
+  async #hasBlocker(
+    url: string,
+    { id, signal }: Readonly<{ id: number; signal?: AbortSignal }>,
+  ): Promise<boolean> {
+    let page = 1;
+    for (;;) {
+      signal?.throwIfAborted();
+      const { data, headers } = await rawFetch<GitHubIssue[]>(this.client, {
+        url,
+        query: { page: String(page), per_page: "100" },
+        signal,
+      });
+      if (!data) {
+        throw new ForgesError("GitHub omitted the blocker list", {
+          status: 502,
+          platform: "github",
+        });
+      }
+      if (data.some((row) => row.id === id)) return true;
+      const { hasNextPage, nextPage = page + 1 } = paginationFromLink(headers);
+      if (!hasNextPage) return false;
+      if (data.length === 0 || nextPage <= page) {
+        throw new ForgesError("GitHub repeated a page of blockers", {
+          status: 502,
+          platform: "github",
+        });
+      }
+      page = nextPage;
     }
   }
 
@@ -3212,14 +3359,17 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     return Number(child.id);
   }
 
-  /** GitBucket and the like 404 the whole route, which says nothing about the issue. */
-  private async subIssueError(issue: IssueRef, error: unknown): Promise<ForgesError> {
+  /** A missing route says nothing about the issue. */
+  async #relationError(
+    issue: IssueRef,
+    { feature, error }: Readonly<{ feature: string; error: unknown }>,
+  ): Promise<ForgesError> {
     if (
       error instanceof FetchError &&
       error.status === 404 &&
       !(await this.isGitHubHost(issue.owner, issue.repo))
     ) {
-      return new ForgesError("Sub-issues are not supported by this GitHub-compatible host", {
+      return new ForgesError(`${feature} are not supported by this GitHub-compatible host`, {
         status: 501,
         platform: "github",
         originalError: error,

@@ -4074,6 +4074,7 @@ describe("GitHubProvider", () => {
               pull_request: {},
               type: null,
               issue_field_values: [],
+              issue_dependencies_summary: { blocked_by: 0, total_blocked_by: 0 },
               repository_url: forgesApiUrl,
             },
           ],
@@ -4084,6 +4085,7 @@ describe("GitHubProvider", () => {
       const pulls = await gh.pullRequests.searchGlobal("fields", { owner: "agntn" });
       expect(pulls.items[0]).not.toHaveProperty("type");
       expect(pulls.items[0]).not.toHaveProperty("fields");
+      expect(pulls.items[0]).not.toHaveProperty("openBlockers");
     });
 
     it("lists the enabled types and the fields it knows how to write", async () => {

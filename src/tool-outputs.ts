@@ -6,7 +6,7 @@ import type { ForgesToolName } from "../extensions/shared/tool-effects.ts";
 export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
   const login = Type.Object({ login: Type.String() });
   const issueNumber = Type.Union([Type.Integer(), Type.String()]);
-  const issue = {
+  const issueBase = {
     id: Type.String(),
     number: issueNumber,
     title: Type.String(),
@@ -25,8 +25,12 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
       ),
     ),
   };
+  const issue = {
+    ...issueBase,
+    openBlockers: Type.Optional(Type.Integer({ minimum: 0 })),
+  };
   const pullRequestHit = {
-    ...issue,
+    ...issueBase,
     number: Type.Integer(),
     merged: Type.Boolean(),
     draft: Type.Boolean(),
@@ -168,6 +172,7 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
   const anything = answer(Type.Unknown());
   const anyPage = answer(page(Type.Unknown()));
   const anySearch = answer(searchPage(Type.Unknown()));
+  const relatedIssues = answer(page(Type.Object({ ...issue, ...repository })));
   const writtenIssue = answer(Type.Object({ ...issue, body: Type.String() }));
   const writtenPullRequest = answer(Type.Object({ ...pullRequest, body: Type.String() }));
   const threads = answer(eachOf(thread, { threadId: Type.String() }));
@@ -218,7 +223,10 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_issues_fields: anything,
     forges_issues_create: writtenIssue,
     forges_issues_update: writtenIssue,
-    forges_issues_sub_issues: answer(page(Type.Object({ ...issue, ...repository }))),
+    forges_issues_sub_issues: relatedIssues,
+    forges_issues_dependencies: relatedIssues,
+    forges_issues_dependencies_add: writtenIssue,
+    forges_issues_dependencies_remove: writtenIssue,
     forges_issues_transfer: writtenIssue,
     forges_issues_sub_issues_add: writtenIssue,
     forges_issues_sub_issues_remove: writtenIssue,

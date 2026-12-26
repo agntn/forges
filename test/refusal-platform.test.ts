@@ -71,6 +71,18 @@ const refusals: [string, (provider: Provider) => Promise<unknown>][] = [
     "sub-issue number",
     (p) => p.issues.addSubIssue({ owner: "o", repo: "r", number: 1 }, { subIssue: 0 }),
   ],
+  [
+    "dependency page",
+    (p) => p.issues.listDependencies({ owner: "o", repo: "r", number: 1 }, { perPage: 0 }),
+  ],
+  [
+    "blocker number",
+    (p) =>
+      p.issues.addDependency(
+        { owner: "o", repo: "r", number: 1 },
+        { owner: "other", repo: "lib", number: 0 },
+      ),
+  ],
   ["global pull request search", (p) => p.pullRequests.searchGlobal(" ")],
   [
     "check page",

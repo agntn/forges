@@ -140,6 +140,11 @@ function callMeta(
   const meta: string[] = [];
   const target = repositoryTarget(record);
   if (target && sanitizeTerminalText(target) !== subject) meta.push(sanitizeTerminalText(target));
+  const blocker = scalar(record, "blocker");
+  if (blocker) {
+    const repo = scalar(record, "blockerRepo") ?? "";
+    meta.push(`blocked by ${sanitizeTerminalText(`${repo}#${blocker}`)}`);
+  }
 
   const source = scalar(record, "sourceBranch");
   const targetBranch = scalar(record, "targetBranch");
@@ -155,6 +160,7 @@ function callMeta(
     "attempt",
     "platform",
     "kind",
+    "direction",
     "state",
     "branch",
     "ref",
