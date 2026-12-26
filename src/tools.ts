@@ -124,7 +124,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_repos_get",
       title: forgeToolTitle("forges_repos_get", "Get Repository"),
       description:
-        "Get one repository by owner and name, normalized across platforms: description, visibility, default branch, fork parent, viewer permission, merge settings, web and clone URL, owner, and createdAt, updatedAt and pushedAt where the platform reports them. A null viewerPermission means the platform omitted access metadata. A null merge means the platform kept its settings back, as GitHub does without push access and GitLab without a token, or has no pull requests to merge, as Cloudflare Artifacts. It never means no method works.",
+        "Get one repository by owner and name, including visibility, default branch, fork parent, viewerPermission, merge settings, URLs, owner and timestamps. On GitHub, pass the same account as on the planned write to check that login's access without switching the default. A null viewerPermission means the platform omitted access metadata. A null merge means the platform kept its settings back, as GitHub does without push access and GitLab without a token, or has no pull requests to merge, as Cloudflare Artifacts. It never means no method works.",
       snippet:
         "Get one repository by owner and name. Cursor Origin requires a local login or CURSOR_AUTH_TOKEN.",
       guidelines: [

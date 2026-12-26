@@ -507,6 +507,36 @@ describe("forges MCP server", () => {
     expect(mocks.repos.get).toHaveBeenCalledWith({ owner: "agntn", repo: "forges" });
   });
 
+  it("names the GitHub login behind the repository permission", async () => {
+    mocks.users.authenticated.mockResolvedValue({ id: "1", login: "octocat" });
+    mocks.repos.get.mockResolvedValue({ ...repository, viewerPermission: "maintain" });
+    const client = await connectTestClient();
+
+    const response = await client.callTool({
+      name: "forges_repos_get",
+      arguments: { repo: "agntn/forges", account: "octocat" },
+    });
+
+    expect(JSON.parse(text(response.content))).toMatchObject({
+      result: { viewerPermission: "maintain" },
+      note: expect.stringContaining("octocat"),
+    });
+  });
+
+  it("refuses a repository lookup when the token belongs to another login", async () => {
+    mocks.users.authenticated.mockResolvedValue({ id: "1", login: "octocat" });
+    const client = await connectTestClient();
+
+    const response = await client.callTool({
+      name: "forges_repos_get",
+      arguments: { repo: "agntn/forges", account: "hubot" },
+    });
+
+    expect(response.isError).toBe(true);
+    expect(text(response.content)).toContain('belongs to "octocat"');
+    expect(mocks.repos.get).not.toHaveBeenCalled();
+  });
+
   it("reports an ambiguous repository as a tool error the model can act on", async () => {
     const client = await connectTestClient();
 
