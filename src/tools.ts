@@ -395,7 +395,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_issues_list",
       title: forgeToolTitle("forges_issues_list", "List Issues"),
       description:
-        "List normalized issues for one repository, optionally filtered by state. Issue bodies are omitted here so one page cannot flood the context; read a single body with forges_issues_get. GitHub serves pull requests from the same endpoint and they are dropped after the page is cut, so an empty page that still carries nextCursor means keep paging, not that the repository has no issues.",
+        "List issues for one repository, optionally filtered by state. On GitHub, openBlockers counts open blockers. Zero means none are open. A missing count means unknown. Read bodies with forges_issues_get. GitHub pages can be empty after pull requests are filtered out, so keep paging while nextCursor is present.",
       snippet: "List repository issues across GitHub, GitLab, or Gitea.",
       ...effect("forges_issues_list"),
       input: schemas.listIssuesParameters,
@@ -423,7 +423,7 @@ function defineTools(): ToolDefinition[] {
     defineTool({
       name: "forges_issues_get",
       title: forgeToolTitle("forges_issues_get", "Get Issue"),
-      description: `Get one issue by number with its body, one bounded slice at a time, and on GitHub its type and field values. offset and nextOffset are UTF-16 positions in the body, length is its full size, and truncated is true while more is left: while nextOffset is not null, call again with the same number, offset set to nextOffset and the returned bodyHash, or raise maxChars to read a long body in fewer calls. A continuation fails with 409 when the body was edited in between, so start again from offset 0. The number is the one the web UI shows, which on GitLab is the project-scoped iid rather than the global id.`,
+      description: `Get one issue by number with its body, one bounded slice at a time. GitHub also reports its type, field values and openBlockers when known. Use forges_issues_dependencies to see the blockers. offset and nextOffset are UTF-16 positions in the body, length is its full size, and truncated is true while more is left: while nextOffset is not null, call again with the same number, offset set to nextOffset and the returned bodyHash, or raise maxChars to read a long body in fewer calls. A continuation fails with 409 when the body was edited in between, so start again from offset 0. The number is the one the web UI shows, which on GitLab is the project-scoped iid rather than the global id.`,
       snippet: "Get one repository issue from GitHub, GitLab, or Gitea.",
       guidelines: [
         "Use forges_issues_get when the exact issue number is known; for several, forges_issues_get_many takes them in one call.",
@@ -612,6 +612,43 @@ function defineTools(): ToolDefinition[] {
       ...effect("forges_issues_sub_issues_remove"),
       input: schemas.removeSubIssueParameters,
       execute: (args, { signal }) => call(signal, (operations) => operations.removeSubIssue(args)),
+    }),
+    defineTool({
+      name: "forges_issues_dependencies",
+      title: forgeToolTitle("forges_issues_dependencies", "List Issue Dependencies"),
+      description:
+        "List the issues blocking a GitHub issue, or set direction to blocking to see the issues it blocks. Closed issues stay linked. Each row includes repository as owner/name and omits the body. Pass nextCursor as cursor for the next page.",
+      snippet: "List a GitHub issue's blockers or the issues it blocks.",
+      ...effect("forges_issues_dependencies"),
+      input: schemas.listIssueDependenciesParameters,
+      execute: (args, { signal }) =>
+        call(signal, (operations) => operations.listIssueDependencies(args)),
+    }),
+    defineTool({
+      name: "forges_issues_dependencies_add",
+      title: forgeToolTitle("forges_issues_dependencies_add", "Add Issue Blocker"),
+      description:
+        "Mark a GitHub issue as blocked by another issue. Pass the blocked issue as number and the blocking issue as blocker. Set blockerRepo if the blocker lives in another repository. Confirm both issues with the user before writing.",
+      snippet: "Add a blocker to a GitHub issue.",
+      ...effect("forges_issues_dependencies_add"),
+      input: schemas.issueDependencyParameters,
+      execute: (args, { signal }) =>
+        call(signal, (operations) =>
+          operations.changeIssueDependency(args, { action: "addDependency", signal }),
+        ),
+    }),
+    defineTool({
+      name: "forges_issues_dependencies_remove",
+      title: forgeToolTitle("forges_issues_dependencies_remove", "Remove Issue Blocker"),
+      description:
+        "Unlink a blocker from a GitHub issue without closing either issue. Pass the blocked issue as number and the blocking issue as blocker. Set blockerRepo for another repository. Confirm both issues with the user before writing.",
+      snippet: "Remove a blocker from a GitHub issue.",
+      ...effect("forges_issues_dependencies_remove"),
+      input: schemas.issueDependencyParameters,
+      execute: (args, { signal }) =>
+        call(signal, (operations) =>
+          operations.changeIssueDependency(args, { action: "removeDependency", signal }),
+        ),
     }),
     defineTool({
       name: "forges_pull_requests_list",

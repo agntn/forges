@@ -54,6 +54,8 @@ import type {
   CreatePullRequestInput,
   CreateReleaseInput,
   Issue,
+  IssueDependency,
+  IssueDependencyInput,
   IssueFields,
   IssueRef,
   IssueResource,
@@ -67,6 +69,7 @@ import type {
   ListCommitOptions,
   ListContributionTemplatesOptions,
   ListEventOptions,
+  ListIssueDependenciesOptions,
   ListLabelsOptions,
   ListOptions,
   ListPullRequestChecksOptions,
@@ -262,6 +265,7 @@ const KEYED_CALL = /^issues\.(?!\w*SubIssue)/;
 const ISSUE_REF: ArgumentShape = { ...REPO_REF, number: ["number", "string"] };
 
 const ISSUE_FIELDS_UNSUPPORTED = "Issue types and fields are not supported by this provider";
+const DEPENDENCIES_UNSUPPORTED = "Issue dependencies are not supported by this provider";
 
 const COMMENT_EDIT: ArgumentShape = { commentId: "string", body: "string" };
 const THREAD_COMMENT: ArgumentShape = { threadId: "string", commentId: "string" };
@@ -290,10 +294,6 @@ function assertArgument(
 
 function assertRepoRef(repo: RepoRef, call: string): void {
   assertArgument(repo, { call, shape: REPO_REF, position: "first" });
-}
-
-function assertIssueRef(issue: IssueRef, call: string): void {
-  assertArgument(issue, { call, shape: ISSUE_REF, position: "first" });
 }
 
 /** The second argument, which names what the call acts on inside the first. */
@@ -420,7 +420,7 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
   public readonly ciRuns: Required<CiRunResource>;
   public readonly commits: CommitResource;
   public readonly releases: ReleaseResource;
-  public readonly issues: IssueResource;
+  public readonly issues: Required<IssueResource>;
   public readonly pullRequests: PullRequestResource;
   public readonly users: UserResource;
   public readonly threads: ThreadResource;
@@ -843,6 +843,35 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
 
         return this.removeSubIssue(issue, input);
       },
+      listDependencies: async (issue, options = {}) => {
+        const listing = "issues.listDependencies";
+        this.#assertIssue(issue, listing);
+        if (typeof options !== "object" || options === null || Array.isArray(options)) {
+          throw new TypeError(
+            `${listing} takes { direction?, cursor?, perPage? } as its second argument`,
+          );
+        }
+        const { direction = "blocked_by" } = options;
+        if (direction !== "blocked_by" && direction !== "blocking") {
+          throw this.#refusal("direction must be blocked_by or blocking");
+        }
+        const { owner, repo, number } = issue;
+        return this.#paged(
+          { listing, subject: [owner, repo, number], options: { ...options, direction } },
+          (paged) => {
+            this.#assertListPage(paged);
+            return this.listIssueDependencies(issue, paged);
+          },
+        );
+      },
+      addDependency: async (issue, blocker) => {
+        this.#assertDependency(issue, { blocker, call: "issues.addDependency" });
+        return this.addIssueDependency(issue, blocker);
+      },
+      removeDependency: async (issue, blocker) => {
+        this.#assertDependency(issue, { blocker, call: "issues.removeDependency" });
+        return this.removeIssueDependency(issue, blocker);
+      },
       transfer: async (issue, target) => {
         this.#assertIssue(issue, "issues.transfer");
         assertInput(target, { call: "issues.transfer", shape: REPO_REF });
@@ -1129,9 +1158,13 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     return undefined;
   }
 
-  /** A number of the right type can still be `NaN` or `1.5`, which no forge route takes. */
   #assertIssue(issue: IssueRef, call: string): void {
-    assertIssueRef(issue, call);
+    assertArgument(issue, { call, shape: ISSUE_REF, position: "first" });
+    this.#assertIssueNumber(issue, call);
+  }
+
+  /** A number can still be `NaN` or `1.5`. */
+  #assertIssueNumber(issue: IssueRef, call: string): void {
     if (typeof issue.number === "string" && this.#issueKeys && KEYED_CALL.test(call)) {
       if (!ISSUE_KEY.test(issue.number)) {
         throw this.#refusal("Number must be a positive integer or an issue key such as I8ZQ2A");
@@ -1224,6 +1257,23 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     if (input.subIssue === issue.number) {
       throw this.#refusal(`Issue ${issue.number} cannot be a sub-issue of itself`);
     }
+  }
+
+  #assertDependency(
+    issue: IssueRef,
+    { blocker, call }: Readonly<{ blocker: IssueDependencyInput; call: string }>,
+  ): void {
+    this.#assertIssue(issue, call);
+    assertInput(blocker, { call, shape: ISSUE_REF });
+    this.#assertIssueNumber(blocker, call);
+    if (
+      blocker.number === issue.number &&
+      blocker.owner.toLowerCase() === issue.owner.toLowerCase() &&
+      blocker.repo.toLowerCase() === issue.repo.toLowerCase()
+    ) {
+      throw this.#refusal(`Issue ${issue.number} cannot block itself`);
+    }
+    blocker.signal?.throwIfAborted();
   }
 
   /** A forge without types or fields would drop them without a word, so the write never starts. */
@@ -1576,6 +1626,21 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
   }
   protected removeSubIssue(_issue: IssueRef, _input: SubIssueInput): Promise<Issue> {
     return this.#unsupported("Sub-issues are not supported by this provider");
+  }
+  protected listIssueDependencies(
+    _issue: IssueRef,
+    _options?: WithPage<ListIssueDependenciesOptions>,
+  ): Promise<NumberedPage<IssueDependency>> {
+    return this.#unsupported(DEPENDENCIES_UNSUPPORTED);
+  }
+  protected addIssueDependency(_issue: IssueRef, _blocker: IssueDependencyInput): Promise<Issue> {
+    return this.#unsupported(DEPENDENCIES_UNSUPPORTED);
+  }
+  protected removeIssueDependency(
+    _issue: IssueRef,
+    _blocker: IssueDependencyInput,
+  ): Promise<Issue> {
+    return this.#unsupported(DEPENDENCIES_UNSUPPORTED);
   }
   protected transferIssue(_issue: IssueRef, _target: RepoRef): Promise<Issue> {
     return this.#unsupported("Transferring issues is not supported by this provider");
