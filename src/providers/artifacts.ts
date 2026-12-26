@@ -300,6 +300,11 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
     }
   }
 
+  protected override async branchSubject(ref: RepoRef): Promise<readonly string[]> {
+    const accountId = this.accountId || (await this.#resolveAccount());
+    return [PLATFORM, this.accountBase(accountId), this.repoPath(ref)];
+  }
+
   protected override async listBranches(
     ref: RepoRef,
     options?: Positioned<ListBranchesOptions>,
@@ -618,15 +623,19 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
     return resolveCloudflareCredential({ token, accountId: this.accountId, refresh });
   }
 
+  /** A token can rotate. The account behind a continuation can't. */
+  async #resolveAccount(): Promise<string> {
+    const { accountId } = await this.credential();
+    this.accountId ||= accountId;
+    return this.accountId;
+  }
+
   /** One request under the account path, sent again once after a 401 on a cf session token. */
   private async withCredential<T>(send: (client: HttpClient) => Promise<T>): Promise<T> {
     if (typeof this.token === "function") {
-      if (!this.accountId) {
-        const { accountId } = await this.credential();
-        this.accountId ||= accountId;
-      }
+      const accountId = this.accountId || (await this.#resolveAccount());
       const resolve = this.token;
-      this.client ??= this.#createClient(this.accountId, () => currentToken(resolve, PLATFORM));
+      this.client ??= this.#createClient(accountId, () => currentToken(resolve, PLATFORM));
       return send(this.client);
     }
     const credential = await this.credential();

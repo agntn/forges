@@ -472,7 +472,7 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
         return this.#paged(
           {
             listing: "repos.listBranches",
-            subject: [this.#platform, this.cursorOrigin(), ref.owner, ref.repo],
+            subject: await this.branchSubject(ref),
             options,
           },
           (positioned) => this.listBranches(ref, positioned),
@@ -1246,6 +1246,13 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     _request: RepositoryContentsOptions & { path: string },
   ): Promise<RepositoryContents> {
     return this.#unsupported("Repository contents reads are not supported by this provider");
+  }
+  /** A host alone can't tell two installations or accounts apart. */
+  protected branchSubject({
+    owner,
+    repo,
+  }: RepoRef): readonly unknown[] | Promise<readonly unknown[]> {
+    return [this.#platform, this.cursorOrigin(), owner, repo];
   }
   protected listBranches(
     _repo: RepoRef,

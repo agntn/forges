@@ -281,6 +281,11 @@ describe("repos", () => {
       nextCursor: expect.any(String),
       incomplete: true,
     });
+    const other = new ArtifactsProvider({ token: "cf-token", accountId: "b".repeat(32) });
+    await expect(
+      other.repos.listBranches(ref, { ...options, cursor: first.nextCursor }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(fetch).toHaveBeenCalledOnce();
     await expect(
       artifacts.repos.listBranches(ref, { ...options, cursor: first.nextCursor }),
     ).resolves.toEqual({

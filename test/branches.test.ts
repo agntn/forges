@@ -8,13 +8,14 @@ const path = "/repos/org/demo";
 const next = `<https://api.github.com${path}/branches?per_page=1&page=2>; rel="next"`;
 
 describe("repository branches", () => {
-  it("finds the default on a later page even when another head has the same SHA", async () => {
+  it("reads the current default on a later page even when two heads share a SHA", async () => {
+    let current = "stable";
     const github = await createProvider("github", {
       token: "",
       fetch: async (input) => {
         const url = new URL(input);
         if (url.pathname === path)
-          return Response.json({ full_name: "org/demo", default_branch: "trunk" });
+          return Response.json({ full_name: "org/demo", default_branch: current });
         if (url.pathname !== `${path}/branches` || url.searchParams.get("per_page") !== "1") {
           return new Response(null, { status: 404 });
         }
@@ -32,6 +33,7 @@ describe("repository branches", () => {
       incomplete: true,
       nextCursor: expect.any(String),
     });
+    current = "trunk";
     await expect(
       github.repos.listBranches(repo, { perPage: 1, cursor: first.nextCursor }),
     ).resolves.toEqual({
@@ -147,6 +149,20 @@ describe("repository branches", () => {
       incomplete: true,
     });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a branch cursor on the same GitLab installation, not just the same host", async () => {
+    const fetch = vi.fn(async () => Response.json([], { headers: { "x-next-page": "2" } }));
+    const open = (path: string) =>
+      createProvider("gitlab", { baseURL: `https://git.example.org/${path}`, token: "", fetch });
+    const first = await (await open("alpha")).repos.listBranches(repo);
+    const beta = await open("beta");
+    await expect(beta.repos.listBranches(repo, { cursor: first.nextCursor })).rejects.toMatchObject(
+      {
+        status: 400,
+      },
+    );
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it("reports a missing GitLab continuation even after the first page", async () => {

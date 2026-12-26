@@ -164,6 +164,26 @@ it("continues from the refs header without confusing a lock with protection", as
   });
 });
 
+it("keeps a bare project's branch cursor in the organization that issued it", async () => {
+  const fetch = serve((url) => {
+    if (url.pathname !== `${new URL(REPO).pathname}/refs`) return;
+    if (url.searchParams.has("continuationToken")) return Response.json({ value: [] });
+    return Response.json({ value: [] }, { headers: { "x-ms-continuationtoken": "next" } });
+  });
+  const project = { ...wiki, owner: "public" };
+  const page = await provider({ baseURL: ORG }).repos.listBranches(project);
+  const options = { cursor: page.nextCursor };
+  await expect(
+    provider({ baseURL: "https://dev.azure.com/another" }).repos.listBranches(project, options),
+  ).rejects.toMatchObject({ status: 400 });
+  expect(fetch).toHaveBeenCalledOnce();
+  await expect(provider().repos.listBranches(wiki, options)).resolves.toEqual({
+    items: [],
+    incomplete: false,
+  });
+  expect(calls(fetch)[1]?.url.searchParams.get("continuationToken")).toBe("next");
+});
+
 describe("AzureDevOpsProvider owners", () => {
   it("discovers the organization without calling the token function", async () => {
     vi.stubEnv("AZURE_DEVOPS_EXT__DEFAULTS_ORGANIZATION", ORG);

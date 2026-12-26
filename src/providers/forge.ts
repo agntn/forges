@@ -447,6 +447,10 @@ export abstract class ForgeBackedProvider<
     return (await forge.releases.getByTag(this.repoRef(forge, release), release.tag)).ref;
   }
 
+  protected override branchSubject({ owner, repo }: RepoRef): readonly string[] {
+    return [this.#platform, this.#apiBaseURL, owner, repo];
+  }
+
   protected branchPage({ forge, repo, options }: BranchRequest): Promise<BranchSlice> {
     if (lacksSupport(forge.capabilities.contents.branches)) {
       throw new ForgesError(`${forge.forge} does not support contents.branches`, {

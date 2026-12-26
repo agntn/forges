@@ -274,6 +274,10 @@ export class AzureDevOpsProvider extends ForgeBackedProvider {
     return super.listRepos(this.#owner(owner), options);
   }
 
+  protected override branchSubject(ref: RepoRef): readonly string[] {
+    return [PLATFORM, this.#repoPath(ref)];
+  }
+
   /** The next ref is in a header the adapter drops. */
   protected override async branchPage({ repo, options }: BranchRequest): Promise<Page<Branch>> {
     const path = this.#repoPath({ owner: repo.owner, repo: repo.name });
