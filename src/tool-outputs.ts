@@ -39,6 +39,8 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     mergedAt: Type.Union([Type.String(), Type.Null()]),
     mergedBy: Type.Union([login, Type.Null()]),
     headSha: Type.String(),
+    headRepository: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+    maintainerCanModify: Type.Optional(Type.Boolean()),
     mergeable: Type.Union([Type.Boolean(), Type.Null()]),
     mergeStatus: Type.String(),
     closingIssues: Type.Optional(

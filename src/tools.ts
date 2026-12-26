@@ -630,7 +630,7 @@ function defineTools(): ToolDefinition[] {
     defineTool({
       name: "forges_pull_requests_get",
       title: forgeToolTitle("forges_pull_requests_get", "Get Pull Request"),
-      description: `Get one pull request, called a merge request on GitLab, by number: body, branches, head revision, draft and merged state, mergeability, provider merge status, and the landed merge commit SHA. Pass closingIssues to also list the issues it closes on merge. The body comes one bounded slice at a time, like forges_issues_get: while nextOffset is not null, call again with offset set to nextOffset and the returned bodyHash, or raise maxChars; a 409 means the body was edited in between, so start again from offset 0.`,
+      description: `Get one pull request, called a merge request on GitLab, by number: body, branches, head revision, draft and merged state, mergeability, provider merge status, and the landed merge commit SHA. On GitHub, headRepository names the source repo or is null if unavailable. For open PRs from forks, maintainerCanModify reports the edit setting, not your push access. Missing isn't false. Pass closingIssues to also list the issues it closes on merge. The body comes one bounded slice at a time, like forges_issues_get: while nextOffset is not null, call again with offset set to nextOffset and the returned bodyHash, or raise maxChars; a 409 means the body was edited in between, so start again from offset 0.`,
       snippet: "Get one pull request from GitHub, GitLab, Gitea, or Bitbucket.",
       guidelines: [
         "Use forges_pull_requests_get when the exact pull-request number is known; for several, forges_pull_requests_get_many takes them in one call.",

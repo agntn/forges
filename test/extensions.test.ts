@@ -499,6 +499,24 @@ describe("Forges Pi extension", () => {
     expect(untyped).toEqual([]);
   });
 
+  it("types the push target of a pull request with room for no answer", async () => {
+    const tools = await registerPiTools();
+    const slice = { offset: 0, nextOffset: null, truncated: false, length: 0, bodyHash: "0" };
+    const schema = requirePiTool(tools, "forges_pull_requests_get").outputSchema;
+    if (schema === undefined) throw new Error("Missing output schema");
+    const fits = (target: object) =>
+      Value.Check(schema, {
+        platform: "github",
+        result: { ...writtenPullRequest, ...slice, ...target },
+      });
+
+    expect(fits({ headRepository: "contributor/forges", maintainerCanModify: false })).toBe(true);
+    expect(fits({ headRepository: null })).toBe(true);
+    expect(fits({})).toBe(true);
+    expect(fits({ headRepository: 1 })).toBe(false);
+    expect(fits({ maintainerCanModify: "false" })).toBe(false);
+  });
+
   it("hands back a created issue whose shape slipped instead of asking for a retry", async () => {
     mocks.issues.create.mockResolvedValue({ ...writtenIssue, url: undefined });
     const tool = requirePiTool(await registerPiTools(), "forges_issues_create");

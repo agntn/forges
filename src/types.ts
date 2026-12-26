@@ -338,6 +338,10 @@ export interface PullRequest extends PullRequestSearchItem {
   /** Who merged it; null until merged, or when the provider's response leaves it out. */
   mergedBy: { login: string } | null;
   headSha: string;
+  /** GitHub's source repository, null if unavailable. */
+  headRepository?: string | null;
+  /** Maintainer edits on an open GitHub fork. Missing isn't false. */
+  maintainerCanModify?: boolean;
   mergeable: boolean | null;
   mergeStatus: string;
   /**
