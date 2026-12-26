@@ -240,7 +240,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_ci_jobs_list",
       title: forgeToolTitle("forges_ci_jobs_list", "List CI Jobs"),
       description:
-        "List the jobs of one CI run with their lifecycle status, terminal conclusion, start and end times, web URL and, on GitHub and Gitea, their steps. A failed job has conclusion failure; read its log with forges_ci_jobs_log. An empty first page means the run started no jobs. GitLab jobs report no steps. Forgejo jobs bring only id, name, state and, from Forgejo 17, a url: no steps and null times.",
+        "List the jobs of one CI run with their status, conclusion, times, URL and, on GitHub and Gitea, steps. GitHub lists the latest jobs by default and reports each job's attempt when available. Pass attempt to see one workflow attempt. While nextCursor is present, pass it as cursor with the same options. Read a failed job with forges_ci_jobs_log. GitLab jobs report no steps. Forgejo jobs bring only id, name, state and, from Forgejo 17, a URL.",
       snippet: "List the jobs and steps of one CI run to find the one that failed.",
       ...effect("forges_ci_jobs_list"),
       input: schemas.listCiJobsParameters,
@@ -255,6 +255,20 @@ function defineTools(): ToolDefinition[] {
       ...effect("forges_ci_jobs_log"),
       input: schemas.ciJobLogParameters,
       execute: (args, { signal }) => call(signal, (operations) => operations.readCiJobLog(args)),
+    }),
+    defineTool({
+      name: "forges_ci_jobs_rerun",
+      title: forgeToolTitle("forges_ci_jobs_rerun", "Rerun GitHub Actions Job"),
+      description:
+        "Rerun one GitHub Actions job and every job that depends on it. Confirm the repository and job id first. The reply names the original jobId and runId. Accepted doesn't mean passed: check forges_ci_jobs_list for the new attempt before asking for another.",
+      snippet: "Rerun a GitHub Actions job and its dependent jobs.",
+      guidelines: [
+        "Use forges_ci_jobs_rerun only on an explicit request. Dependent jobs can deploy or publish.",
+      ],
+      ...effect("forges_ci_jobs_rerun"),
+      input: schemas.rerunCiJobParameters,
+      execute: (args, { signal }) =>
+        call(signal, (operations) => operations.rerunCiJob(args, { signal })),
     }),
     defineTool({
       name: "forges_commits_search",

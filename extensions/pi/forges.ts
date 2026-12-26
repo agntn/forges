@@ -256,8 +256,21 @@ async function resolved<P extends ForgesTools.RepositoryParams>(
   return (await loadToolOperations()).repositoryTarget(input as P);
 }
 
-/** These writes go public or overwrite public text, so Pi asks before each one. */
+/** Pi asks before publishing, overwriting text or starting jobs. */
 const confirm: Record<string, PiConfirm> = {
+  forges_ci_jobs_rerun: async (input) => {
+    const params = await resolved<ForgesTools.RerunCiJobParams>(input);
+    return {
+      title: "Rerun GitHub Actions job?",
+      message: [
+        `Repository  ${approvalField(params.owner)}/${approvalField(params.repo)} on GitHub`,
+        ...accountLine(params.account),
+        `Job         ${approvalField(params.jobId)}`,
+        "",
+        "GitHub also reruns dependent jobs, including any deployments.",
+      ].join("\n"),
+    };
+  },
   forges_releases_create: async (input) => ({
     title: "Create release?",
     message: releaseApprovalMessage(await resolved<ForgesTools.CreateReleaseParams>(input), true),

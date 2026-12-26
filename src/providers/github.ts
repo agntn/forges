@@ -43,6 +43,8 @@ import type {
   CiJob,
   CiJobLog,
   CiJobLogOptions,
+  CiJobRerun,
+  RerunCiJobOptions,
   CiRun,
   Commit,
   CommitComparison,
@@ -80,6 +82,7 @@ import type {
   Owner,
   ListOptions,
   ListPullRequestChecksOptions,
+  ListCiJobsOptions,
   ListCiRunsOptions,
   ListCommitChecksOptions,
   ListPullRequestReviewsOptions,
@@ -107,6 +110,7 @@ import type {
   Tag,
 } from "../types.ts";
 import {
+  AuthenticationError,
   FetchError,
   ForgesError,
   NotFoundError,
@@ -288,6 +292,10 @@ interface GitHubCiRun {
 interface GitHubCiRunsResponse {
   total_count?: number;
   workflow_runs?: GitHubCiRun[];
+}
+
+interface GitHubJob extends ActionsJob {
+  run_attempt?: number;
 }
 
 interface GitHubCheckRun {
@@ -734,6 +742,11 @@ function githubSearchQualifierSegment(value: string, field: string): string {
   return value;
 }
 
+function actionsJobTarget({ owner, repo }: RepoRef, jobId: string) {
+  const repository = `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}`;
+  return { repository, route: `${repository}/actions/jobs/${jobId}`, jobId };
+}
+
 function issuePath({ owner, repo, number }: IssueRef): string {
   return `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/issues/${encodePathSegment(number, "Number")}`;
 }
@@ -1164,8 +1177,10 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     };
   }
 
-  protected override mapCiJob(raw: ActionsJob): CiJob {
-    return mapActionsJob(raw);
+  protected override mapCiJob(raw: GitHubJob): CiJob {
+    const job = mapActionsJob(raw);
+    if (raw.run_attempt !== undefined) job.attempt = raw.run_attempt;
+    return job;
   }
 
   protected override mapCiRun(raw: GitHubCiRun): CiRun {
@@ -1473,14 +1488,88 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     }
   }
 
-  protected override async readCiJobLog(
+  protected override async listCiJobsForAttempt(
     { owner, repo }: RepoRef,
+    {
+      runId,
+      attempt,
+      page = 1,
+      perPage,
+    }: WithPage<Required<ListCiJobsOptions>> & { runId: string },
+  ): Promise<NumberedPage<CiJob>> {
+    try {
+      const { data, headers } = await rawFetch<{ total_count: number; jobs: GitHubJob[] }>(
+        this.client,
+        {
+          url: `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/actions/runs/${runId}/attempts/${attempt}/jobs`,
+          query: { page: String(page), per_page: String(perPage) },
+        },
+      );
+      if (!data || !Array.isArray(data.jobs)) {
+        throw new ForgesError("GitHub omitted the jobs for this attempt", {
+          status: 502,
+          platform: "github",
+        });
+      }
+      return {
+        ...buildPageResult({ items: data.jobs, headers }, (raw) => this.mapCiJob(raw)),
+        totalCount: data.total_count,
+      };
+    } catch (error) {
+      throw normalizeError(error, "github");
+    }
+  }
+
+  /** The POST won't tell us which run to follow. */
+  protected override async rerunCiJob(
+    ref: RepoRef,
+    { jobId, signal }: RerunCiJobOptions,
+  ): Promise<CiJobRerun> {
+    if (!this.authenticated) {
+      throw new AuthenticationError(
+        "Rerunning a job needs a GitHub token with Actions write access",
+        {
+          platform: "github",
+        },
+      );
+    }
+    try {
+      const target = actionsJobTarget(ref, jobId);
+      const job = await this.#readActionsJob(target);
+      signal?.throwIfAborted();
+      if (!job || String(job.id) !== jobId || !Number.isSafeInteger(job.run_id) || job.run_id < 1) {
+        throw new ForgesError(`GitHub did not identify the run for job ${jobId}`, {
+          status: 502,
+          platform: "github",
+        });
+      }
+      const { status } = await rawFetch(this.client, {
+        url: `${target.route}/rerun`,
+        method: "POST",
+      });
+      if (status !== 201) {
+        throw new ForgesError(
+          `GitHub returned ${status} instead of confirming the rerun. Check run ${job.run_id} before retrying.`,
+          {
+            status: 502,
+            platform: "github",
+          },
+        );
+      }
+      return { accepted: true, jobId, runId: String(job.run_id) };
+    } catch (error) {
+      throw normalizeError(error, "github");
+    }
+  }
+
+  protected override async readCiJobLog(
+    ref: RepoRef,
     { jobId, ...options }: CiJobLogOptions & { jobId: string },
   ): Promise<CiJobLog> {
     try {
-      const repository = `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}`;
-      const route = `${repository}/actions/jobs/${jobId}`;
-      const job = mapActionsJob(await this.#readActionsJob({ route, repository, jobId }));
+      const target = actionsJobTarget(ref, jobId);
+      const { repository, route } = target;
+      const job = mapActionsJob(await this.#readActionsJob(target));
       if (!jobStarted(job, true)) {
         const reason = await this.#neverStartedReason({ repository, job });
         return buildCiJobLog({ job, log: null, reason }, options);

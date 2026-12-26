@@ -165,6 +165,8 @@ export interface CiJobStep {
 export interface CiJob {
   id: string;
   runId: string;
+  /** The workflow attempt GitHub reports for this job. */
+  attempt?: number;
   name: string;
   status: CiRunStatus;
   conclusion: CiRunConclusion;
@@ -176,8 +178,24 @@ export interface CiJob {
 
 /** Pagination for the jobs of one CI run. */
 export interface ListCiJobsOptions {
+  /** GitHub only. Omit for the latest jobs. */
+  attempt?: number;
   cursor?: string;
   perPage?: number;
+}
+
+export interface RerunCiJobOptions {
+  jobId: string;
+  /** Cancellation stops a pending request, not a running workflow. */
+  signal?: AbortSignal;
+}
+
+/** A receipt, not a passing check. */
+export interface CiJobRerun {
+  accepted: true;
+  /** The original job, not its replacement. */
+  jobId: string;
+  runId: string;
 }
 
 /** Continuation and output bounds for a job log read. */
@@ -1160,6 +1178,8 @@ export interface CiRunResource {
     options: ListCiJobsOptions & { runId: string },
   ): Promise<PageResult<CiJob>>;
   readJobLog(repo: RepoRef, options: CiJobLogOptions & { jobId: string }): Promise<CiJobLog>;
+  /** GitHub reruns dependent jobs too. */
+  rerunJob?(repo: RepoRef, job: RerunCiJobOptions): Promise<CiJobRerun>;
 }
 
 /** Resource accessor for commits. */

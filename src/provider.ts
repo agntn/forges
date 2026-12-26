@@ -28,6 +28,8 @@ import type {
   CiJob,
   CiJobLog,
   CiJobLogOptions,
+  CiJobRerun,
+  RerunCiJobOptions,
   CiRun,
   CiRunResource,
   CodeSearchItem,
@@ -415,7 +417,7 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
   public readonly repos: Required<RepositoryResource>;
   public readonly contributionTemplates: ContributionTemplateResource;
   public readonly code: CodeSearchResource;
-  public readonly ciRuns: CiRunResource;
+  public readonly ciRuns: Required<CiRunResource>;
   public readonly commits: CommitResource;
   public readonly releases: ReleaseResource;
   public readonly issues: IssueResource;
@@ -582,13 +584,18 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
         const { owner, repo } = ref;
         const { runId, ...options } = request;
         assertCiId(runId, { kind: "run", platform: this.#platform });
+        const { attempt } = options;
+        if (attempt !== undefined) this.#assertPositive(attempt, "attempt");
         const perPage = paginationPageValue(options.perPage, {
           ...PER_PAGE,
           platform: this.#platform,
         });
         return this.#paged(
           { listing: "ciRuns.listJobs", subject: [owner, repo, runId], options },
-          (positioned) => this.listCiJobs(ref, { ...positioned, perPage, runId }),
+          (positioned) =>
+            attempt === undefined
+              ? this.listCiJobs(ref, { ...positioned, perPage, runId })
+              : this.listCiJobsForAttempt(ref, { ...positioned, perPage, runId, attempt }),
         );
       },
       readJobLog: async (ref, request) => {
@@ -598,6 +605,14 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
         assertCiId(jobId, { kind: "job", platform: this.#platform });
         assertCiJobLogOptions(options, this.#platform);
         return this.readCiJobLog(ref, { ...options, jobId });
+      },
+      rerunJob: async (ref, request) => {
+        assertRepoRef(ref, "ciRuns.rerunJob");
+        assertInput(request, { call: "ciRuns.rerunJob", shape: { jobId: "string" } });
+        const { jobId, signal } = request;
+        assertCiId(jobId, { kind: "job", platform: this.#platform });
+        signal?.throwIfAborted();
+        return this.rerunCiJob(ref, { jobId, signal });
       },
     };
     this.commits = {
@@ -1301,6 +1316,15 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     _request: Positioned<ListCiJobsOptions> & { runId: string },
   ): Promise<ContinuedPage<CiJob>> {
     return this.#unsupported("CI-job listing is not supported by this provider");
+  }
+  protected listCiJobsForAttempt(
+    _repo: RepoRef,
+    _request: WithPage<Required<ListCiJobsOptions>> & { runId: string },
+  ): Promise<NumberedPage<CiJob>> {
+    return this.#unsupported("This provider cannot list jobs by attempt");
+  }
+  protected rerunCiJob(_repo: RepoRef, _request: RerunCiJobOptions): Promise<CiJobRerun> {
+    return this.#unsupported("This provider cannot rerun CI jobs");
   }
   protected readCiJobLog(
     _repo: RepoRef,

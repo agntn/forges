@@ -6,6 +6,7 @@ import type {
   VerifyLocalMergeOptions,
 } from "./local.ts";
 import { assertAssignees } from "./assignees.ts";
+import { assertCiId } from "./ci-job-log.ts";
 import { quoted } from "./issue-fields.ts";
 import {
   assertDismissInput,
@@ -54,6 +55,7 @@ import type {
   CiJob,
   CiJobLog,
   CiJobLogOptions,
+  CiJobRerun,
   CiRun,
   CodeSearchItem,
   CodeSearchOptions,
@@ -82,6 +84,7 @@ import type {
   IssueRef,
   IssueState,
   ListBranchesOptions,
+  ListCiJobsOptions,
   ListCiRunsOptions,
   ListCommentOptions,
   ListCommitChecksOptions,
@@ -762,11 +765,11 @@ export interface ListCiRunsParams extends RepositoryParams {
   perPage?: number;
 }
 
-export interface ListCiJobsParams extends RepositoryParams {
+export interface ListCiJobsParams extends RepositoryParams, ListCiJobsOptions {
   runId: string;
-  cursor?: string;
-  perPage?: number;
 }
+
+export type RerunCiJobParams = RepositoryParams & AccountParams & { jobId: string };
 
 export type ReadCiJobLogParams = RepositoryParams & CiJobLogOptions & { jobId: string };
 
@@ -1355,10 +1358,31 @@ export async function listCiJobs(
   const provider = await readProvider(params.platform);
   const jobs = await provider.ciRuns.listJobs(repoOf(params), {
     runId: params.runId,
+    attempt: params.attempt === 0 ? undefined : params.attempt,
     cursor: params.cursor,
     perPage: params.perPage,
   });
   return result(jobs, { platform: params.platform });
+}
+
+export async function rerunCiJob(
+  args: RerunCiJobParams,
+  { signal }: CallOptions = {},
+): Promise<ForgesToolResult<CiJobRerun>> {
+  const params = repositoryTarget(args);
+  const { platform, jobId } = params;
+  if (platform !== "github") {
+    throw new ForgesError("Only GitHub Actions jobs can be rerun here", { status: 501, platform });
+  }
+  assertCiId(jobId, { kind: "job", platform });
+  return withCredentialOperation(platform, async () => {
+    const provider = await authenticatedProvider(platform, params.account);
+    const receipt = await provider.ciRuns.rerunJob(repoOf(params), { jobId, signal });
+    return result(receipt, {
+      platform,
+      note: "GitHub accepted the rerun, including dependent jobs. Check forges_ci_jobs_list with the returned runId for the outcome.",
+    });
+  });
 }
 
 export async function readCiJobLog(args: ReadCiJobLogParams): Promise<ForgesToolResult<CiJobLog>> {

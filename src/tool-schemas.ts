@@ -459,6 +459,13 @@ export function forgesToolSchemas() {
       description: "CI run id from forges_ci_runs_list; a pipeline id on GitLab",
       minLength: 1,
     }),
+    attempt: Type.Optional(
+      Type.Integer({
+        description: "GitHub workflow attempt, starting at 1. Omit or pass 0 for the latest jobs.",
+        minimum: 0,
+        maximum: Number.MAX_SAFE_INTEGER,
+      }),
+    ),
     cursor,
     perPage,
   });
@@ -478,6 +485,17 @@ export function forgesToolSchemas() {
       }),
     ),
     maxChars: maxChars("log"),
+  });
+  const rerunCiJobParameters = closed({
+    platform: platforms(["github"], "GitHub Actions only"),
+    owner,
+    repo,
+    jobId: Type.String({
+      description:
+        "GitHub Actions job id from forges_ci_jobs_list or forges_ci_jobs_log, not the run id",
+      pattern: "^[1-9][0-9]*$",
+    }),
+    account,
   });
   const listBranchesParameters = closed({
     platform: gitReadPlatform,
@@ -1200,6 +1218,7 @@ export function forgesToolSchemas() {
     listCiRunsParameters,
     listCiJobsParameters,
     ciJobLogParameters,
+    rerunCiJobParameters,
     listBranchesParameters,
     listTagsParameters,
     listLabelsParameters,

@@ -149,7 +149,17 @@ function callMeta(
     );
   }
 
-  for (const key of ["platform", "kind", "state", "branch", "ref", "perPage"]) {
+  for (const key of [
+    "jobId",
+    "runId",
+    "attempt",
+    "platform",
+    "kind",
+    "state",
+    "branch",
+    "ref",
+    "perPage",
+  ]) {
     const value = scalar(record, key);
     if (value) meta.push(`${key} ${sanitizeTerminalText(value, META_WIDTH)}`);
   }
@@ -242,6 +252,9 @@ function resultMeta(details: unknown): string[] {
 
   const state = scalar(payload, "state");
   if (state) meta.push(sanitizeTerminalText(state, META_WIDTH));
+  if (payload.accepted === true && scalar(payload, "runId")) {
+    meta.push("rerun accepted", `run ${sanitizeTerminalText(payload.runId, META_WIDTH)}`);
+  }
   if (payload.merged === true) meta.push("merged");
   else if (payload.draft === true) meta.push("draft");
   if (payload.incomplete === true) meta.push("partial");
