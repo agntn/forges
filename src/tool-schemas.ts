@@ -188,7 +188,7 @@ export function forgesToolSchemas() {
     cursor,
     perPage,
   });
-  const repositoryParameters = closed({ platform: gitReadPlatform, owner, repo });
+  const repositoryParameters = closed({ platform: gitReadPlatform, owner, repo, account });
   const repositoryContentsParameters = closed({
     platform: gitReadPlatform,
     owner,

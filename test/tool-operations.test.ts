@@ -161,6 +161,7 @@ const mocks = vi.hoisted(() => {
               name: repo,
               fullName: `${owner}/${repo}`,
               owner: { login },
+              viewerPermission: login === "oritwoen" ? "admin" : "read",
               private: false,
               defaultBranch: "main",
             };
@@ -1034,6 +1035,40 @@ describe("configured provider", () => {
 });
 
 describe("named account", () => {
+  it.each([
+    { local: "aeitwoen", before: "read", account: "oritwoen", permission: "admin" },
+    { local: "oritwoen", before: "admin", account: "aeitwoen", permission: "read" },
+  ])(
+    "checks access as $account without switching away from $local",
+    async ({ local, before, account, permission }) => {
+      mocks.localLogin.current = local;
+      const repo = "agntn/forges";
+      const pinned = await getRepository({ repo });
+      const named = await getRepository({ repo, account });
+      const next = await getRepository({ repo });
+
+      expect(pinned.details.result.viewerPermission).toBe(before);
+      expect(named.details.result.viewerPermission).toBe(permission);
+      expect(named.details.note).toContain(account);
+      expect(next.details).toEqual(pinned.details);
+      expect(next.details.note).toBeUndefined();
+    },
+  );
+
+  it("never substitutes a public read for a missing login", async () => {
+    mocks.credentialToken.current = null;
+    const repo = "agntn/forges";
+    await getRepository({ repo });
+
+    await expect(getRepository({ repo, account: "ghost" })).rejects.toThrow(AuthenticationError);
+  });
+
+  it("rejects account selection outside GitHub even for public reads", async () => {
+    await expect(
+      getRepository({ platform: "gitlab", repo: "agntn/forges", account: "oritwoen" }),
+    ).rejects.toThrow("Choosing an account is supported only on github");
+  });
+
   it("writes as the named login and leaves the default pin alone", async () => {
     await getAuthenticatedUser({ platform: "github" });
 

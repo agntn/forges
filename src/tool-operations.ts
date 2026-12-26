@@ -385,7 +385,7 @@ async function authenticatedProvider(
 function accountProvider(platform: ForgesPlatform, account: string): Promise<Provider> {
   if (platform !== "github") {
     throw new ForgesError(
-      `Choosing an account is supported only on github; omit account to write as the ${platform} credential.`,
+      `Choosing an account is supported only on github; omit account to use the ${platform} credential.`,
       { status: 501, platform },
     );
   }
@@ -698,7 +698,7 @@ export interface ListRepositoriesParams extends OwnerParams {
   perPage?: number;
 }
 
-export type GetRepositoryParams = RepositoryParams;
+export type GetRepositoryParams = RepositoryParams & AccountParams;
 
 export interface ListContributionTemplatesParams extends RepositoryParams {
   readonly kind: ContributionTemplateKind;
@@ -1265,9 +1265,15 @@ export async function getRepository(
   args: GetRepositoryParams,
 ): Promise<ForgesToolResult<Repository>> {
   const params = repositoryTarget(args);
-  const provider = await readProvider(params.platform);
+  const { platform, account } = params;
+  const provider = await (account === undefined
+    ? readProvider(platform)
+    : accountProvider(platform, account));
   const repository = await provider.repos.get(repoOf(params));
-  return result(repository, { platform: params.platform });
+  return result(repository, {
+    platform,
+    note: account === undefined ? undefined : `viewerPermission is for GitHub login ${account}.`,
+  });
 }
 
 export async function getIssueFields(
