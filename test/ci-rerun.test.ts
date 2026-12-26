@@ -70,6 +70,33 @@ describe("GitHub Actions reruns", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["lookup", "check run", "rerun"])("interrupts a pending %s request", async (stage) => {
+    const controller = new AbortController();
+    const stopped = vi.fn();
+    const github = await createProvider("github", {
+      token: "test",
+      fetch: async (input, init) => {
+        if (new URL(input).pathname === `${actions}/jobs/81` && stage !== "lookup") {
+          return stage === "rerun" ? Response.json(job) : new Response(null, { status: 404 });
+        }
+        init?.signal?.addEventListener("abort", stopped, { once: true });
+        controller.abort();
+        init?.signal?.throwIfAborted();
+        return new Response(null, { status: 201 });
+      },
+    });
+
+    const request = { jobId: "81", signal: controller.signal };
+    const pending = github.ciRuns.rerunJob(repo, request);
+    await expect(pending).rejects.toThrow(/abort/i);
+    if (stage === "rerun") {
+      await expect(pending).rejects.toThrow("GitHub may have accepted the rerun. Check run 17");
+    } else {
+      await expect(pending).rejects.not.toThrow("may have accepted");
+    }
+    expect(stopped).toHaveBeenCalledOnce();
+  });
+
   it("does not treat an unrelated 200 as acceptance", async () => {
     const github = await createProvider("github", {
       token: "test",

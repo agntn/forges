@@ -455,6 +455,7 @@ export function forgesToolSchemas() {
     platform,
     owner,
     repo,
+    account,
     runId: Type.String({
       description: "CI run id from forges_ci_runs_list; a pipeline id on GitLab",
       minLength: 1,

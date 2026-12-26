@@ -240,7 +240,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_ci_jobs_list",
       title: forgeToolTitle("forges_ci_jobs_list", "List CI Jobs"),
       description:
-        "List the jobs of one CI run with their status, conclusion, times, URL and, on GitHub and Gitea, steps. GitHub lists the latest jobs by default and reports each job's attempt when available. Pass attempt to see one workflow attempt. While nextCursor is present, pass it as cursor with the same options. Read a failed job with forges_ci_jobs_log. GitLab jobs report no steps. Forgejo jobs bring only id, name, state and, from Forgejo 17, a URL.",
+        "List the jobs of one CI run with their status, conclusion, times, URL and, on GitHub and Gitea, steps. GitHub lists the latest jobs by default and reports each job's attempt when available. Pass attempt for one workflow attempt. If the rerun named a GitHub account, pass the same account here. While nextCursor is present, pass it as cursor with the same options. Read a failed job with forges_ci_jobs_log. GitLab jobs report no steps. Forgejo jobs bring only id, name, state and, from Forgejo 17, a URL.",
       snippet: "List the jobs and steps of one CI run to find the one that failed.",
       ...effect("forges_ci_jobs_list"),
       input: schemas.listCiJobsParameters,

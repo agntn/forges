@@ -433,7 +433,8 @@ async function verifiedAccountProvider(
   );
 }
 
-function readProvider(platform: ForgesPlatform): Promise<Provider> {
+function readProvider(platform: ForgesPlatform, account?: string): Promise<Provider> {
+  if (account !== undefined) return accountProvider(platform, account);
   if (platform === "artifacts") return artifactsProvider();
   if (platform === "cursor-origin") return authenticatedProvider(platform);
   const key = providerKey(platform);
@@ -765,7 +766,7 @@ export interface ListCiRunsParams extends RepositoryParams {
   perPage?: number;
 }
 
-export interface ListCiJobsParams extends RepositoryParams, ListCiJobsOptions {
+export interface ListCiJobsParams extends RepositoryParams, ListCiJobsOptions, AccountParams {
   runId: string;
 }
 
@@ -1273,9 +1274,7 @@ export async function getRepository(
 ): Promise<ForgesToolResult<Repository>> {
   const params = repositoryTarget(args);
   const { platform, account } = params;
-  const provider = await (account === undefined
-    ? readProvider(platform)
-    : accountProvider(platform, account));
+  const provider = await readProvider(platform, account);
   const repository = await provider.repos.get(repoOf(params));
   return result(repository, {
     platform,
@@ -1355,7 +1354,7 @@ export async function listCiJobs(
   args: ListCiJobsParams,
 ): Promise<ForgesToolResult<PageResult<CiJob>>> {
   const params = repositoryTarget(args);
-  const provider = await readProvider(params.platform);
+  const provider = await readProvider(params.platform, params.account);
   const jobs = await provider.ciRuns.listJobs(repoOf(params), {
     runId: params.runId,
     attempt: params.attempt === 0 ? undefined : params.attempt,
@@ -1380,7 +1379,7 @@ export async function rerunCiJob(
     const receipt = await provider.ciRuns.rerunJob(repoOf(params), { jobId, signal });
     return result(receipt, {
       platform,
-      note: "GitHub accepted the rerun, including dependent jobs. Check forges_ci_jobs_list with the returned runId for the outcome.",
+      note: "GitHub accepted the rerun, including dependent jobs. Check forges_ci_jobs_list with the returned runId and the same account for the outcome.",
     });
   });
 }

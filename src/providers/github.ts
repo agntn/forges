@@ -1533,9 +1533,10 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
         },
       );
     }
+    let runId: string | undefined;
     try {
       const target = actionsJobTarget(ref, jobId);
-      const job = await this.#readActionsJob(target);
+      const job = await this.#readActionsJob(target, signal);
       signal?.throwIfAborted();
       if (!job || String(job.id) !== jobId || !Number.isSafeInteger(job.run_id) || job.run_id < 1) {
         throw new ForgesError(`GitHub did not identify the run for job ${jobId}`, {
@@ -1543,22 +1544,31 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
           platform: "github",
         });
       }
+      runId = String(job.run_id);
       const { status } = await rawFetch(this.client, {
         url: `${target.route}/rerun`,
         method: "POST",
+        signal,
       });
       if (status !== 201) {
         throw new ForgesError(
-          `GitHub returned ${status} instead of confirming the rerun. Check run ${job.run_id} before retrying.`,
+          `GitHub returned ${status} instead of confirming the rerun. Check run ${runId} before retrying.`,
           {
             status: 502,
             platform: "github",
           },
         );
       }
-      return { accepted: true, jobId, runId: String(job.run_id) };
+      return { accepted: true, jobId, runId };
     } catch (error) {
-      throw normalizeError(error, "github");
+      const failure = normalizeError(error, "github");
+      if (runId !== undefined && signal?.aborted && error === signal.reason) {
+        throw withHint(
+          failure,
+          `GitHub may have accepted the rerun. Check run ${runId} before retrying.`,
+        );
+      }
+      throw failure;
     }
   }
 
@@ -1603,18 +1613,20 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
   }
 
   /** A 404 on another app's check run names that app and its details page. */
-  async #readActionsJob({
-    route,
-    repository,
-    jobId,
-  }: Readonly<{ route: string; repository: string; jobId: string }>): Promise<ActionsJob> {
+  async #readActionsJob(
+    { route, repository, jobId }: Readonly<{ route: string; repository: string; jobId: string }>,
+    signal?: AbortSignal,
+  ): Promise<ActionsJob> {
+    const options = signal && { signal };
     try {
-      return await this.client<ActionsJob>(route);
+      return await this.client<ActionsJob>(route, options);
     } catch (error) {
       if (!(error instanceof FetchError) || error.status !== 404) throw error;
+      signal?.throwIfAborted();
       const run = await Promise.resolve()
-        .then(() => this.client<GitHubCheckRun>(`${repository}/check-runs/${jobId}`))
+        .then(() => this.client<GitHubCheckRun>(`${repository}/check-runs/${jobId}`, options))
         .catch(() => null);
+      signal?.throwIfAborted();
       if (!run?.name || run.app?.slug === "github-actions") throw error;
       throw new NotFoundError(externalCheckLogMessage(run, jobId), {
         platform: "github",

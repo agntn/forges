@@ -745,6 +745,23 @@ describe("forges MCP server", () => {
     );
   });
 
+  it("checks the login before listing a private run under the rerun account", async () => {
+    const client = await connectTestClient();
+    const name = "forges_ci_jobs_list";
+    const args = { repo: "org/demo", runId: "17", account: "hubot" };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "octocat" });
+    const refused = await client.callTool({ name, arguments: args });
+    expect(refused.isError).toBe(true);
+    expect(text(refused.content)).toContain('belongs to "octocat"');
+    expect(mocks.ciRuns.listJobs).not.toHaveBeenCalled();
+
+    const jobs = { items: [{ id: "92", attempt: 2, status: "queued" }], hasNextPage: false };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "hubot" });
+    mocks.ciRuns.listJobs.mockResolvedValueOnce(jobs);
+    const listed = await client.callTool({ name, arguments: args });
+    expect(JSON.parse(text(listed.content))).toMatchObject({ result: jobs });
+  });
+
   it("lists CI jobs and reads a job log through the shared operations", async () => {
     const jobs = { items: [{ id: "105912189006", conclusion: "failure" }], hasNextPage: false };
     const log = {
