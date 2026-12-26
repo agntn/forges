@@ -1949,6 +1949,23 @@ describe("forges MCP server", () => {
     });
   });
 
+  it("checks a private link as the writer without falling back to another login", async () => {
+    const client = await connectTestClient();
+    const name = "forges_issues_dependencies";
+    const args = { repo: "org/app", number: 4, account: "hubot" };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "octocat" });
+    const refused = await client.callTool({ name, arguments: args });
+    expect(refused.isError).toBe(true);
+    expect(text(refused.content)).toContain('belongs to "octocat"');
+    expect(mocks.issues.listDependencies).not.toHaveBeenCalled();
+
+    const link = { repository: "team/lib", number: 9, state: "closed" };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "hubot" });
+    mocks.issues.listDependencies.mockResolvedValueOnce({ items: [link], hasNextPage: false });
+    const listed = await client.callTool({ name, arguments: args });
+    expect(JSON.parse(text(listed.content)).result.items).toEqual([link]);
+  });
+
   it("links a blocker under another owner and unlinks a local blocker by number", async () => {
     mocks.users.authenticated.mockResolvedValue({ id: "1", login: "octocat" });
     mocks.issues.addDependency.mockResolvedValue({ number: 4, openBlockers: 2 });

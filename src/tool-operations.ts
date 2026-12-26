@@ -1942,10 +1942,10 @@ export async function listPullRequestEvents(
 }
 
 export async function listIssueDependencies(
-  args: GetRepositoryItemParams & ListIssueDependenciesOptions,
+  args: GetRepositoryItemParams & ListIssueDependenciesOptions & AccountParams,
 ): Promise<ForgesToolResult<PageResult<Omit<IssueDependency, "body">>>> {
   const params = repositoryTarget(args);
-  const provider = await readProvider(params.platform);
+  const provider = await readProvider(params.platform, params.account);
   const dependencies = await provider.issues.listDependencies(issueOf(params), {
     direction: params.direction,
     cursor: params.cursor,

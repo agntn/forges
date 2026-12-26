@@ -127,6 +127,83 @@ describe("GitHub issue dependencies", () => {
     ]);
   });
 
+  it("returns the blocked issue even if both writes reply with the same-numbered blocker", async () => {
+    let linked = false;
+    const github = await createProvider("github", {
+      token: "test",
+      fetch: async (input, init) => {
+        const route = new URL(input).pathname;
+        if (route === path) {
+          return Response.json({
+            ...target,
+            issue_dependencies_summary: {
+              blocked_by: Number(linked),
+              total_blocked_by: Number(linked),
+            },
+          });
+        }
+        if (init?.method === "POST" || init?.method === "DELETE") linked = init.method === "POST";
+        return Response.json(dependency);
+      },
+    });
+    expect(await github.issues.addDependency(issue, blocker)).toMatchObject({
+      url: target.html_url,
+      openBlockers: 1,
+    });
+    expect(await github.issues.removeDependency(issue, blocker)).toMatchObject({
+      url: target.html_url,
+      openBlockers: 0,
+    });
+  });
+
+  it("distinguishes a failed read after a committed link from a failed write", async () => {
+    let writes = 0;
+    const github = await createProvider("github", {
+      token: "test",
+      fetch: async (input, init) => {
+        if (init?.method === "DELETE") writes++;
+        if (new URL(input).pathname !== path) return Response.json(dependency);
+        return writes ? new Response(null, { status: 403 }) : Response.json(target);
+      },
+    });
+    await expect(github.issues.removeDependency(issue, blocker)).rejects.toMatchObject({
+      status: 403,
+      message: expect.stringContaining("GitHub accepted the link change"),
+    });
+    expect(writes).toBe(1);
+  });
+
+  it.each(["linked", "other", "unreadable"])(
+    "checks a concurrent add after a 422 without replaying it: %s",
+    async (outcome) => {
+      let writes = 0;
+      const github = await createProvider("github", {
+        token: "test",
+        fetch: async (input, init) => {
+          const route = new URL(input).pathname;
+          if (route === other) return Response.json(dependency);
+          if (route === path) return Response.json(target);
+          if (init?.method === "POST") {
+            writes++;
+            return Response.json({ message: "Validation failed" }, { status: 422 });
+          }
+          if (!writes) return Response.json([]);
+          if (outcome === "unreadable") return new Response(null, { status: 403 });
+          return Response.json([outcome === "linked" ? dependency : { ...dependency, id: 123 }]);
+        },
+      });
+      const result = github.issues.addDependency(issue, blocker);
+      await expect(result).rejects.toMatchObject({
+        status: 422,
+        message: expect.stringContaining("Validation failed"),
+      });
+      if (outcome === "linked") await expect(result).rejects.toThrow("already linked as a blocker");
+      if (outcome === "other") await expect(result).rejects.not.toThrow("already linked");
+      if (outcome === "unreadable") await expect(result).rejects.toThrow("Check whether");
+      expect(writes).toBe(1);
+    },
+  );
+
   it("finds a duplicate on a later page when the host omits the summary", async () => {
     const writes: string[] = [];
     const github = await createProvider("github", {

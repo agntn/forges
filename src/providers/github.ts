@@ -735,6 +735,8 @@ function comparisonStatus(status: string): CommitComparisonStatus | null {
 const RENAME_UNCHECKED =
   "GitHub search doesn't follow renames, and reading the repository for its current name failed too.";
 
+const BLOCKER_LINKED = "This issue is already linked as a blocker";
+
 function githubSearchQualifierSegment(value: string, field: string): string {
   encodePathSegment(value, field);
   if (/[\s:'"]/u.test(value)) {
@@ -3263,26 +3265,53 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
         platform: "github",
       });
     }
+    let data: GitHubIssue;
     try {
-      if (method === "POST" && target.issue_dependencies_summary?.total_blocked_by !== 0) {
-        await this.#assertNewBlocker(url, { id, signal });
+      if (
+        method === "POST" &&
+        target.issue_dependencies_summary?.total_blocked_by !== 0 &&
+        (await this.#hasBlocker(url, { id, signal }))
+      ) {
+        throw new ForgesError(BLOCKER_LINKED, { status: 422, platform: "github" });
       }
       signal?.throwIfAborted();
-      const data =
+      data =
         method === "POST"
-          ? await this.client<GitHubIssue>(url, { method, body: { issue_id: id } })
+          ? await this.#postBlocker(url, id)
           : await this.client<GitHubIssue>(`${url}/${id}`, { method });
-      return this.mapIssue(data);
     } catch (error) {
       throw await this.#relationError(issue, { feature: "Issue dependencies", error });
+    }
+
+    // Both ends can have the same issue number.
+    if (data.id === target.id) return this.mapIssue(data);
+    return this.getIssue(issue).catch((error: unknown) => {
+      throw withHint(
+        normalizeError(error, "github"),
+        "GitHub accepted the link change, but reading the blocked issue failed. Check the link before retrying.",
+      );
+    });
+  }
+
+  async #postBlocker(url: string, id: number): Promise<GitHubIssue> {
+    try {
+      return await this.client<GitHubIssue>(url, { method: "POST", body: { issue_id: id } });
+    } catch (error) {
+      if (!(error instanceof FetchError) || error.status !== 422) throw error;
+      const failure = normalizeError(error, "github");
+      // Another writer may have added this link since the first read.
+      const linked = await this.#hasBlocker(url, { id }).catch(() => {
+        throw withHint(failure, "Check whether the blocker is already linked before retrying.");
+      });
+      throw linked ? withHint(failure, BLOCKER_LINKED) : failure;
     }
   }
 
   /** Closed blockers still own their links. */
-  async #assertNewBlocker(
+  async #hasBlocker(
     url: string,
     { id, signal }: Readonly<{ id: number; signal?: AbortSignal }>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     let page = 1;
     for (;;) {
       signal?.throwIfAborted();
@@ -3297,14 +3326,9 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
           platform: "github",
         });
       }
-      if (data.some((row) => row.id === id)) {
-        throw new ForgesError("This issue is already linked as a blocker", {
-          status: 422,
-          platform: "github",
-        });
-      }
+      if (data.some((row) => row.id === id)) return true;
       const { hasNextPage, nextPage = page + 1 } = paginationFromLink(headers);
-      if (!hasNextPage) return;
+      if (!hasNextPage) return false;
       if (data.length === 0 || nextPage <= page) {
         throw new ForgesError("GitHub repeated a page of blockers", {
           status: 502,

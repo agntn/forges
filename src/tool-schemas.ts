@@ -837,6 +837,7 @@ export function forgesToolSchemas() {
     platform,
     owner,
     repo,
+    account,
     number: Type.Integer({ description: "Issue number", minimum: 1 }),
     direction: Type.Optional(
       Type.Unsafe<"blocked_by" | "blocking">({

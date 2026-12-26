@@ -617,7 +617,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_issues_dependencies",
       title: forgeToolTitle("forges_issues_dependencies", "List Issue Dependencies"),
       description:
-        "List the issues blocking a GitHub issue, or set direction to blocking to see the issues it blocks. Closed issues stay linked. Each row includes repository as owner/name and omits the body. Pass nextCursor as cursor for the next page.",
+        "List a GitHub issue's blockers, or set direction to blocking for the issues it blocks. Closed issues stay linked. Each row includes repository as owner/name and omits the body. Pass nextCursor as cursor for the next page. To check a write, use the same account.",
       snippet: "List a GitHub issue's blockers or the issues it blocks.",
       ...effect("forges_issues_dependencies"),
       input: schemas.listIssueDependenciesParameters,
