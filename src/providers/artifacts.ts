@@ -29,6 +29,7 @@ import {
 } from "./base-url.ts";
 import {
   Provider,
+  type Continued,
   type ContinuedPage,
   type Positioned,
   type NumberedPage,
@@ -43,6 +44,7 @@ import {
 } from "../repository-contents.ts";
 import { repositoryTimes } from "../repository-times.ts";
 import type {
+  BranchPage,
   Comment,
   Commit,
   CommitIdentity,
@@ -51,6 +53,7 @@ import type {
   CreatePullRequestInput,
   Issue,
   IssueRef,
+  ListBranchesOptions,
   ListCommentOptions,
   ListCommitOptions,
   ListOptions,
@@ -92,6 +95,11 @@ interface ArtifactsRepository {
   created_at?: string | null;
   updated_at?: string | null;
   last_push_at?: string | null;
+}
+
+interface ArtifactsBranches {
+  head: { target: string };
+  refs: { name: string; short_name: string; hash: string }[];
 }
 
 interface ArtifactsCommit {
@@ -287,6 +295,48 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
         namespace: ref.owner,
         repository: response.result,
       });
+    } catch (error) {
+      throw normalizeError(error, PLATFORM);
+    }
+  }
+
+  protected override async branchSubject(ref: RepoRef): Promise<readonly string[]> {
+    const accountId = this.accountId || (await this.#resolveAccount());
+    return [PLATFORM, this.accountBase(accountId), this.repoPath(ref)];
+  }
+
+  protected override async listBranches(
+    ref: RepoRef,
+    options?: Positioned<ListBranchesOptions>,
+  ): Promise<Continued<BranchPage>> {
+    try {
+      const at = options?.at;
+      if (at !== undefined && !("token" in at)) {
+        throw new ForgesError("cursor is not one this listing returned", {
+          status: 400,
+          platform: PLATFORM,
+        });
+      }
+      const { result, result_info } = await this.withCredential((client) =>
+        client<ArtifactsEnvelope<ArtifactsBranches>>(`${this.repoPath(ref)}/refs`, {
+          query: {
+            prefix: `refs/heads/${options?.prefix ?? ""}`,
+            limit: options?.perPage ?? 30,
+            cursor: at?.token,
+          },
+        }),
+      );
+      const token = result_info?.cursor;
+      return {
+        items: result.refs.map((branch) => ({
+          name: branch.short_name,
+          sha: branch.hash,
+          isDefault: branch.name === result.head.target,
+          isProtected: null,
+        })),
+        ...(token ? { next: { token } } : {}),
+        incomplete: Boolean(token),
+      };
     } catch (error) {
       throw normalizeError(error, PLATFORM);
     }
@@ -573,15 +623,19 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
     return resolveCloudflareCredential({ token, accountId: this.accountId, refresh });
   }
 
+  /** A token can rotate. The account behind a continuation can't. */
+  async #resolveAccount(): Promise<string> {
+    const { accountId } = await this.credential();
+    this.accountId ||= accountId;
+    return this.accountId;
+  }
+
   /** One request under the account path, sent again once after a 401 on a cf session token. */
   private async withCredential<T>(send: (client: HttpClient) => Promise<T>): Promise<T> {
     if (typeof this.token === "function") {
-      if (!this.accountId) {
-        const { accountId } = await this.credential();
-        this.accountId ||= accountId;
-      }
+      const accountId = this.accountId || (await this.#resolveAccount());
       const resolve = this.token;
-      this.client ??= this.#createClient(this.accountId, () => currentToken(resolve, PLATFORM));
+      this.client ??= this.#createClient(accountId, () => currentToken(resolve, PLATFORM));
       return send(this.client);
     }
     const credential = await this.credential();

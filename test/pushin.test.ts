@@ -147,6 +147,32 @@ afterEach(() => {
 });
 
 describe("PushinProvider repositories", () => {
+  it("follows a full page of branches without a Link header", async () => {
+    const sha = "4bd6dee4851ce8c4deea3f71bb3a116fd24bb706";
+    const fetch = serve(
+      at(REPO, () => repository),
+      at(`${REPO}/branches`, (url) =>
+        url.searchParams.get("page") === "1" ? [{ name: "main", commit: { sha } }] : [],
+      ),
+    );
+    const pushin = provider();
+    const first = await pushin.repos.listBranches(tracker, { perPage: 1 });
+    expect(first).toEqual({
+      items: [{ name: "main", sha, isDefault: true, isProtected: null }],
+      incomplete: true,
+      nextCursor: expect.any(String),
+    });
+    await expect(
+      pushin.repos.listBranches(tracker, { perPage: 1, cursor: first.nextCursor }),
+    ).resolves.toEqual({
+      items: [],
+      incomplete: false,
+    });
+    const last = new URL(urls(fetch).at(-1)!, API);
+    expect(last.searchParams.get("per_page")).toBe("1");
+    expect(last.searchParams.get("page")).toBe("2");
+  });
+
   it("reads a repository, cloned from git.pushin.eu", async () => {
     const fetch = serve(at(REPO, () => repository));
 

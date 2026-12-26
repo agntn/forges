@@ -24,6 +24,7 @@ import {
 import { eventsOfKinds, isThreadEventKind, THREAD_EVENT_KINDS } from "./thread-event.ts";
 import type {
   AddSubIssueInput,
+  BranchPage,
   CiJob,
   CiJobLog,
   CiJobLogOptions,
@@ -59,6 +60,7 @@ import type {
   ListCiJobsOptions,
   ListCiRunsOptions,
   ListCommentOptions,
+  ListBranchesOptions,
   ListCommitChecksOptions,
   ListCommitOptions,
   ListContributionTemplatesOptions,
@@ -410,7 +412,7 @@ function commentsSince<P extends PageResult<Comment>>(page: P, since: number): P
  * platform-specific mapping and API operations.
  */
 export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> {
-  public readonly repos: RepositoryResource;
+  public readonly repos: Required<RepositoryResource>;
   public readonly contributionTemplates: ContributionTemplateResource;
   public readonly code: CodeSearchResource;
   public readonly ciRuns: CiRunResource;
@@ -452,6 +454,29 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
           shape: { path: "string", ref: "string", query: "string" },
         });
         return searchFile(request, (options) => this.readRepositoryContents(ref, options));
+      },
+      listBranches: async (ref, options = {}) => {
+        assertRepoRef(ref, "repos.listBranches");
+        if (typeof options !== "object" || options === null || Array.isArray(options)) {
+          throw new TypeError(
+            "repos.listBranches takes { prefix?, cursor?, perPage? } as its second argument",
+          );
+        }
+        if (Object.hasOwn(options, "at"))
+          throw this.#refusal("Pass the previous nextCursor as cursor");
+        const { prefix, perPage } = options;
+        if (prefix !== undefined && (typeof prefix !== "string" || prefix.length === 0)) {
+          throw this.#refusal("prefix must be a non-empty string");
+        }
+        paginationPageValue(perPage, { ...PER_PAGE, platform: this.#platform });
+        return this.#paged(
+          {
+            listing: "repos.listBranches",
+            subject: await this.branchSubject(ref),
+            options,
+          },
+          (positioned) => this.listBranches(ref, positioned),
+        );
       },
       listTags: async (ref, options) => {
         assertRepoRef(ref, "repos.listTags");
@@ -1221,6 +1246,19 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     _request: RepositoryContentsOptions & { path: string },
   ): Promise<RepositoryContents> {
     return this.#unsupported("Repository contents reads are not supported by this provider");
+  }
+  /** A host alone can't tell two installations or accounts apart. */
+  protected branchSubject({
+    owner,
+    repo,
+  }: RepoRef): readonly unknown[] | Promise<readonly unknown[]> {
+    return [this.#platform, this.cursorOrigin(), owner, repo];
+  }
+  protected listBranches(
+    _repo: RepoRef,
+    _options?: Positioned<ListBranchesOptions>,
+  ): Promise<Continued<BranchPage>> {
+    return this.#unsupported("Branch listing is not supported by this provider");
   }
   protected listTags(
     _repo: RepoRef,

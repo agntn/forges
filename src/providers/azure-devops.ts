@@ -7,10 +7,10 @@
  * - The commit log pages on `$top` and `$skip` and sends no total
  */
 
-import type { ForgeProvider as Forge, RepoRef as ForgeRepoRef } from "forges";
+import type { Branch, ForgeProvider as Forge, Page, RepoRef as ForgeRepoRef } from "forges";
 import { azureDevOps } from "forges/azure-devops";
 
-import { ForgeBackedProvider, type ForgeOptions } from "./forge.ts";
+import { ForgeBackedProvider, type BranchRequest, type ForgeOptions } from "./forge.ts";
 import { changedFileFromModel } from "./forge-model.ts";
 import { encodePathSegment } from "./base-url.ts";
 import { ForgesError, NotFoundError, normalizeError } from "../errors.ts";
@@ -272,6 +272,30 @@ export class AzureDevOpsProvider extends ForgeBackedProvider {
     options?: Positioned<ListOptions>,
   ): Promise<ContinuedPage<Repository>> {
     return super.listRepos(this.#owner(owner), options);
+  }
+
+  protected override branchSubject(ref: RepoRef): readonly string[] {
+    return [PLATFORM, this.#repoPath(ref)];
+  }
+
+  /** The next ref is in a header the adapter drops. */
+  protected override async branchPage({ repo, options }: BranchRequest): Promise<Page<Branch>> {
+    const path = this.#repoPath({ owner: repo.owner, repo: repo.name });
+    const { data, headers } = await this.client.raw<{
+      value: { name: string; objectId: string }[];
+    }>(`${path}/refs`, {
+      query: { filter: "heads/", $top: options.perPage, continuationToken: options.cursor?.token },
+    });
+    if (!data) throw new ForgesError("Azure DevOps returned no refs page", { platform: PLATFORM });
+    const token = headers.get("x-ms-continuationtoken");
+    return {
+      items: data.value.map((raw) => ({
+        name: raw.name.replace(/^refs\/heads\//, ""),
+        sha: raw.objectId,
+        raw,
+      })),
+      ...(token ? { cursor: { token } } : {}),
+    };
   }
 
   /** `forges` reads one page of the log, so paging on `$skip` lives here. */

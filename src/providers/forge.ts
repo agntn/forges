@@ -10,6 +10,7 @@
 import { sha256 } from "@agntn/hashes/sha2";
 import type {
   Actor,
+  Branch as ForgeBranch,
   Comment as ForgeComment,
   CommentRef,
   Cursor,
@@ -67,6 +68,7 @@ import { version } from "../version.ts";
 import { slicePage } from "../pagination.ts";
 import {
   Provider,
+  type Continued,
   type ContinuedPage,
   type NumberedPage,
   type Positioned,
@@ -74,6 +76,7 @@ import {
   type WithPage,
 } from "../provider.ts";
 import type {
+  BranchPage,
   CiJob,
   CiRun,
   Commit,
@@ -84,6 +87,7 @@ import type {
   CreateReleaseInput,
   Issue,
   IssueRef,
+  ListBranchesOptions,
   ListCommentOptions,
   ListCommitChecksOptions,
   ListPullRequestChecksOptions,
@@ -151,10 +155,19 @@ export type ReviewThreadRef = Readonly<IssueRef & { threadId: string }>;
 type KindedThread = Readonly<IssueRef & { kind: ThreadKind }>;
 
 /** Page options as `forges` reads them. */
-
 interface ForgePageOptions {
   perPage?: number;
   cursor?: Cursor;
+}
+
+export interface BranchSlice extends Page<ForgeBranch> {
+  incomplete?: boolean;
+}
+
+export interface BranchRequest {
+  forge: Forge;
+  repo: ForgeRepoRef;
+  options: ForgePageOptions;
 }
 
 export abstract class ForgeBackedProvider<
@@ -432,6 +445,57 @@ export abstract class ForgeBackedProvider<
   /** The release behind a tag; forges that edit a release by id need it read first. */
   protected async releaseRef(forge: Forge, release: ReleaseTag): Promise<ReleaseRef> {
     return (await forge.releases.getByTag(this.repoRef(forge, release), release.tag)).ref;
+  }
+
+  protected override branchSubject({ owner, repo }: RepoRef): readonly string[] {
+    return [this.#platform, this.#apiBaseURL, owner, repo];
+  }
+
+  protected branchPage({ forge, repo, options }: BranchRequest): Promise<BranchSlice> {
+    if (lacksSupport(forge.capabilities.contents.branches)) {
+      throw new ForgesError(`${forge.forge} does not support contents.branches`, {
+        status: 501,
+        platform: this.#platform,
+      });
+    }
+    return forge.contents.branches(repo, options).page();
+  }
+
+  protected override listBranches(
+    repo: RepoRef,
+    options?: Positioned<ListBranchesOptions>,
+  ): Promise<Continued<BranchPage>> {
+    return this.forgeCall(async (forge) => {
+      const ref = this.repoRef(forge, repo);
+      const page = await this.branchPage({
+        forge,
+        repo: ref,
+        options: this.forgePageOptions(options),
+      });
+      const prefix = options?.prefix;
+      const items =
+        prefix === undefined
+          ? page.items
+          : page.items.filter(({ name }) => name.startsWith(prefix));
+      const defaultBranch = items.some((branch) => branch.isDefault === undefined)
+        ? (await forge.repos.get(ref)).defaultBranch
+        : undefined;
+      const next = positionOf(page.cursor, this.cursorOrigin());
+      /** A last-page link gives an upper bound, not a count. */
+      const short =
+        options?.at === undefined && page.total !== undefined && page.total > page.items.length;
+      return {
+        items: items.map(({ name, sha, isDefault, isProtected }) => ({
+          name,
+          sha: sha || null,
+          isDefault: isDefault ?? (defaultBranch ? name === defaultBranch : null),
+          isProtected: isProtected ?? null,
+        })),
+        next,
+        incomplete:
+          next !== undefined || short || Boolean(page.incomplete || page.warnings?.length),
+      };
+    });
   }
 
   protected override listTags(

@@ -88,6 +88,16 @@ function seeded(support?: FakeOptions["support"]) {
 }
 
 describe("a provider built on nothing but a forges factory", () => {
+  it("refuses a missing branches endpoint rather than reporting an empty repo", async () => {
+    const { provider } = seeded({ "contents.branches": false });
+    await expect(
+      provider.repos.listBranches({ owner: "acme", repo: "widgets" }),
+    ).rejects.toMatchObject({
+      status: 501,
+      platform: "fake",
+    });
+  });
+
   it("reads a repository and its owner's repositories", async () => {
     const { provider } = seeded();
 
