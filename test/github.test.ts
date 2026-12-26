@@ -4367,6 +4367,24 @@ describe("GitHubProvider", () => {
       });
     });
 
+    it("names the fork on a list row and leaves out the answer GitHub keeps for get", async () => {
+      mocks.rawFetch.mockResolvedValueOnce({
+        data: [
+          {
+            ...ghPullRequest,
+            head: { ...ghPullRequest.head, repo: { full_name: "contributor/hello-world" } },
+            base: { ...ghPullRequest.base, repo: { full_name: "octocat/hello-world" } },
+          },
+        ],
+        headers: makeHeaders(),
+      });
+
+      const result = await gh.pullRequests.list({ owner: "octocat", repo: "hello-world" });
+
+      expect(result.items[0]?.headRepository).toBe("contributor/hello-world");
+      expect(result.items[0]).not.toHaveProperty("maintainerCanModify");
+    });
+
     it("maps merged list payloads that omit the merged boolean", async () => {
       mocks.rawFetch.mockResolvedValueOnce({
         data: [
@@ -5630,6 +5648,68 @@ describe("GitHubProvider", () => {
 
       expect(pr.mergedAt).toBeNull();
       expect(pr.mergedBy).toBeNull();
+    });
+
+    it.each([
+      {
+        from: "an open fork whose author allows it",
+        raw: { state: "open", repo: { full_name: "contributor/hello-world" }, answer: true },
+        expected: { headRepository: "contributor/hello-world", maintainerCanModify: true },
+      },
+      {
+        from: "an open fork whose author refuses",
+        raw: { state: "open", repo: { full_name: "contributor/hello-world" }, answer: false },
+        expected: { headRepository: "contributor/hello-world", maintainerCanModify: false },
+      },
+      {
+        from: "a closed pull request from a fork",
+        raw: { state: "closed", repo: { full_name: "contributor/hello-world" }, answer: false },
+        expected: { headRepository: "contributor/hello-world" },
+      },
+      {
+        from: "a branch of the repository itself",
+        raw: { state: "open", repo: { full_name: "octocat/hello-world" }, answer: false },
+        expected: { headRepository: "octocat/hello-world" },
+      },
+      {
+        from: "a deleted fork",
+        raw: { state: "closed", repo: null, answer: false },
+        expected: { headRepository: null },
+      },
+      {
+        from: "a fork on a host that never answers",
+        raw: { state: "open", repo: { full_name: "contributor/hello-world" } },
+        expected: { headRepository: "contributor/hello-world" },
+      },
+      {
+        from: "a response with no base repository to compare",
+        raw: {
+          state: "open",
+          repo: { full_name: "octocat/hello-world" },
+          answer: false,
+          base: null,
+        },
+        expected: { headRepository: "octocat/hello-world" },
+      },
+      { from: "a host that names no repository", raw: { state: "open" }, expected: {} },
+    ])("tells the push target of $from", async ({ raw, expected }) => {
+      mocks.client.mockResolvedValueOnce({
+        ...ghPullRequest,
+        state: raw.state,
+        head: { ...ghPullRequest.head, repo: raw.repo },
+        base: {
+          ...ghPullRequest.base,
+          repo: raw.base === null ? null : { full_name: "octocat/hello-world" },
+        },
+        maintainer_can_modify: raw.answer,
+      });
+
+      const pr = await gh.pullRequests.get({ owner: "octocat", repo: "hello-world", number: 99 });
+
+      const target = Object.entries(pr).filter(([key]) =>
+        ["headRepository", "maintainerCanModify"].includes(key),
+      );
+      expect(Object.fromEntries(target)).toStrictEqual(expected);
     });
 
     it("preserves unknown mergeability while GitHub computes it", async () => {

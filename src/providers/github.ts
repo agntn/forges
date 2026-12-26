@@ -385,8 +385,9 @@ interface GitHubIssueSearchResponse {
 }
 
 interface GitHubPullRequest extends GitHubIssue {
-  head: { ref: string; sha?: string | null };
-  base: { ref: string };
+  head: { ref: string; sha?: string | null; repo?: { full_name: string } | null };
+  base: { ref: string; repo?: { full_name: string } | null };
+  maintainer_can_modify?: boolean;
   merged?: boolean;
   merged_at?: string | null;
   merged_by?: { login: string } | null;
@@ -744,6 +745,20 @@ function issueMetadata(raw: GitHubIssue): Pick<Issue, "type" | "fields"> {
   return {
     ...(type !== undefined && { type }),
     ...(fields !== undefined && { fields }),
+  };
+}
+
+/** GitHub also sends `false` where there's no fork to edit. */
+function pullRequestPushTarget(
+  raw: GitHubPullRequest,
+): Pick<PullRequest, "headRepository" | "maintainerCanModify"> {
+  const { head, base, state, maintainer_can_modify: maintainerCanModify } = raw;
+  if (!head.repo) return head.repo === null ? { headRepository: null } : {};
+  const headRepository = head.repo.full_name;
+  const openFork = state === "open" && base.repo && headRepository !== base.repo.full_name;
+  return {
+    headRepository,
+    ...(openFork && maintainerCanModify !== undefined && { maintainerCanModify }),
   };
 }
 
@@ -1275,6 +1290,7 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
       mergedAt: merged ? (raw.merged_at ?? null) : null,
       mergedBy: merged && raw.merged_by ? { login: raw.merged_by.login } : null,
       headSha: raw.head.sha ?? "",
+      ...pullRequestPushTarget(raw),
       mergeable: raw.mergeable ?? null,
       mergeStatus: raw.mergeable_state ?? "",
     };
