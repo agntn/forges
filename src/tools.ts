@@ -148,6 +148,16 @@ function defineTools(): ToolDefinition[] {
         call(signal, (operations) => operations.readRepositoryContents(args)),
     }),
     defineTool({
+      name: "forges_repos_branches",
+      title: forgeToolTitle("forges_repos_branches", "List Repository Branches"),
+      description:
+        "List branch names and head SHAs, optionally by prefix. isDefault and isProtected are null when unknown. Follow nextCursor as cursor with the same options even on an empty page. If incomplete is true without a cursor, the forge cut the list short. Omit perPage on SourceHut.",
+      snippet: "Find a branch and its head commit without guessing the ref.",
+      ...effect("forges_repos_branches"),
+      input: schemas.listBranchesParameters,
+      execute: (args, { signal }) => call(signal, (operations) => operations.listBranches(args)),
+    }),
+    defineTool({
       name: "forges_repos_tags",
       title: forgeToolTitle("forges_repos_tags", "List Repository Tags"),
       description:

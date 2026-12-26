@@ -16,6 +16,8 @@ import { gitlab } from "forges/gitlab";
 
 import {
   ForgeBackedProvider,
+  type BranchRequest,
+  type BranchSlice,
   type ForgeOptions,
   type ReleaseTag,
   type ReviewThreadRef,
@@ -127,7 +129,7 @@ import { changesAssignees, nextAssignees } from "../update-input.ts";
 import { mergeSettings } from "../repository-merge.ts";
 import { repositoryTimes } from "../repository-times.ts";
 import { buildCommitPatch } from "../commit-patch.ts";
-import { slicePage } from "../pagination.ts";
+import { parseLinkHeader, slicePage } from "../pagination.ts";
 import { buildCiJobLog, cleanGitLabTrace, jobStarted, readJobLogText } from "../ci-job-log.ts";
 import {
   assertContinuationRef,
@@ -1039,6 +1041,43 @@ export class GitLabProvider extends ForgeBackedProvider<GitLabRawTypes> {
   }
 
   // --- Repos ---
+
+  /** GitLab can send X-Next-Page without a Link. */
+  protected override async branchPage({ repo, options }: BranchRequest): Promise<BranchSlice> {
+    const project = encodeProjectPath(repo.owner, repo.name);
+    const page = Number(options.cursor?.token ?? 1);
+    const { data, headers } = await rawFetch<
+      {
+        name: string;
+        commit?: { id: string };
+        default?: boolean;
+        protected?: boolean;
+      }[]
+    >(this.client, {
+      url: `/projects/${project}/repository/branches`,
+      query: { page, per_page: options.perPage },
+    });
+    if (!data) throw new ForgesError("GitLab returned no branches page", { platform: "gitlab" });
+    const { nextPage, totalCount } = this.parsePagination(data, headers);
+    const link = nextPage ? undefined : parseLinkHeader(headers.get("link")).next;
+    const token = nextPage
+      ? String(nextPage)
+      : link && URL.parse(link, this.apiBaseURL)?.searchParams.get("page");
+    const start =
+      (Number(headers.get("x-page") ?? page) - 1) *
+      Number(headers.get("x-per-page") ?? options.perPage);
+    return {
+      items: data.map((raw) => ({
+        name: raw.name,
+        sha: raw.commit?.id ?? "",
+        isDefault: raw.default,
+        isProtected: raw.protected,
+        raw,
+      })),
+      incomplete: totalCount !== undefined && start + data.length < totalCount,
+      ...(token ? { cursor: { token } } : {}),
+    };
+  }
 
   /** Version order, newest first, as GitHub lists them; `forges` doesn't ask for it. */
   protected override async listTags(

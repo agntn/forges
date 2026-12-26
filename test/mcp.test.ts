@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => {
     get: vi.fn(),
     readContents: vi.fn(),
     searchFile: vi.fn(),
+    listBranches: vi.fn(),
     listTags: vi.fn(),
     listTree: vi.fn(),
     listLabels: vi.fn(),
@@ -115,6 +116,7 @@ const toolNames = [
   "forges_repos_list",
   "forges_repos_get",
   "forges_repos_contents",
+  "forges_repos_branches",
   "forges_repos_tags",
   "forges_repos_tree",
   "forges_repos_labels",
@@ -271,51 +273,19 @@ afterEach(async () => {
 });
 
 describe("forges MCP server", () => {
-  it("keeps documentation tool counts aligned with discovery", async () => {
+  it("lists the same tools in the agent guide and in discovery", async () => {
     const client = await connectTestClient();
     const { tools } = await client.listTools();
-    const cliCount = tools.filter((tool) => !tool.name.endsWith("_many")).length;
-    const pages = [
-      {
-        path: "../README.md",
-        claims: [
-          /Every forge, ten resources, (\d+) agent tools\./,
-          /\*\*(\d+) shared agent tools\.\*\*/,
-          /MCP, Pi, OMP and the AI SDK all hit the same (\d+) tools\./,
-          /One import, all (\d+) tools,/,
-        ],
-        cliClaim: /The CLI exposes (\d+) tool commands,/,
-      },
-      {
-        path: "../docs/content/1.guide/01.index.md",
-        claims: [
-          /\[Agents\]\(\/guide\/agents\): (\d+) shared tools over MCP, Pi, OMP and the AI SDK;/,
-        ],
-        cliClaim: /; (\d+) tool commands in the CLI\./,
-      },
-      {
-        path: "../docs/content/1.guide/10.agents.md",
-        claims: [
-          /description: The (\d+) shared agent tools,/,
-          /^## (\d+) shared agent tools$/m,
-          /gives your model all (\d+) tools,/,
-        ],
-        cliClaim: /The CLI reuses the same definitions for its (\d+) tool commands\./,
-      },
-    ];
-    for (const { path, claims, cliClaim } of pages) {
-      const source = await readFile(new URL(path, import.meta.url), "utf8");
-      const cliMatch = source.match(cliClaim);
-      expect(cliMatch, `${path}: ${cliClaim}`).not.toBeNull();
-      expect(Number(cliMatch?.[1]), `${path}: ${cliClaim}`).toBe(cliCount);
-      for (const variant of [source, source.replaceAll("Seven tools write", "7 tools write")]) {
-        for (const claim of claims) {
-          const match = variant.match(claim);
-          expect(match, `${path}: ${claim}`).not.toBeNull();
-          expect(Number(match?.[1]), `${path}: ${claim}`).toBe(tools.length);
-        }
-      }
-    }
+    const guide = await readFile(
+      new URL("../docs/content/1.guide/10.agents.md", import.meta.url),
+      "utf8",
+    );
+    const catalog = guide
+      .split("\n")
+      .filter((line) => line.startsWith("|"))
+      .join("\n");
+    const documented = [...catalog.matchAll(/`(forges_\w+)`/g)].map((match) => match[1]);
+    expect(documented.sort()).toEqual(tools.map((tool) => tool.name).sort());
   });
 
   it("advertises the complete tool set and marks the writing tools as writes", async () => {
@@ -439,6 +409,7 @@ describe("forges MCP server", () => {
     expect(offered.map((tool) => tool.name)).toEqual([
       "forges_repos_get",
       "forges_repos_contents",
+      "forges_repos_branches",
       "forges_repos_tags",
       "forges_commits_list",
       "forges_commits_get",
@@ -481,6 +452,7 @@ describe("forges MCP server", () => {
       "forges_repos_list",
       "forges_repos_get",
       "forges_repos_contents",
+      "forges_repos_branches",
       "forges_commits_list",
       "forges_commits_get",
     ]);
@@ -2581,6 +2553,28 @@ describe("forges MCP server", () => {
       },
     );
     expect(invalid.isError).toBe(true);
+  });
+
+  it("keeps the cursor on a branch page with no prefix matches", async () => {
+    const page = { items: [], nextCursor: "more", incomplete: true };
+    mocks.repos.listBranches.mockResolvedValue(page);
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "forges_repos_branches",
+      arguments: { repo: "agntn/forges", prefix: "topic/", cursor: "start", limit: 5 },
+    });
+    expect(mocks.repos.listBranches).toHaveBeenCalledWith(
+      { owner: "agntn", repo: "forges" },
+      { prefix: "topic/", cursor: "start", perPage: 5 },
+    );
+    expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: page });
+
+    const invalid = await client.callTool({
+      name: "forges_repos_branches",
+      arguments: { repo: "agntn/forges", prefix: "" },
+    });
+    expect(invalid.isError).toBe(true);
+    expect(mocks.repos.listBranches).toHaveBeenCalledTimes(1);
   });
 
   it("lists tags from an owner/name slug, page and all", async () => {

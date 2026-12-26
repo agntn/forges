@@ -29,6 +29,7 @@ import {
 } from "./base-url.ts";
 import {
   Provider,
+  type Continued,
   type ContinuedPage,
   type Positioned,
   type NumberedPage,
@@ -43,6 +44,7 @@ import {
 } from "../repository-contents.ts";
 import { repositoryTimes } from "../repository-times.ts";
 import type {
+  BranchPage,
   Comment,
   Commit,
   CommitIdentity,
@@ -51,6 +53,7 @@ import type {
   CreatePullRequestInput,
   Issue,
   IssueRef,
+  ListBranchesOptions,
   ListCommentOptions,
   ListCommitOptions,
   ListOptions,
@@ -92,6 +95,11 @@ interface ArtifactsRepository {
   created_at?: string | null;
   updated_at?: string | null;
   last_push_at?: string | null;
+}
+
+interface ArtifactsBranches {
+  head: { target: string };
+  refs: { name: string; short_name: string; hash: string }[];
 }
 
 interface ArtifactsCommit {
@@ -287,6 +295,43 @@ export class ArtifactsProvider extends Provider<ArtifactsRawTypes> {
         namespace: ref.owner,
         repository: response.result,
       });
+    } catch (error) {
+      throw normalizeError(error, PLATFORM);
+    }
+  }
+
+  protected override async listBranches(
+    ref: RepoRef,
+    options?: Positioned<ListBranchesOptions>,
+  ): Promise<Continued<BranchPage>> {
+    try {
+      const at = options?.at;
+      if (at !== undefined && !("token" in at)) {
+        throw new ForgesError("cursor is not one this listing returned", {
+          status: 400,
+          platform: PLATFORM,
+        });
+      }
+      const { result, result_info } = await this.withCredential((client) =>
+        client<ArtifactsEnvelope<ArtifactsBranches>>(`${this.repoPath(ref)}/refs`, {
+          query: {
+            prefix: `refs/heads/${options?.prefix ?? ""}`,
+            limit: options?.perPage ?? 30,
+            cursor: at?.token,
+          },
+        }),
+      );
+      const token = result_info?.cursor;
+      return {
+        items: result.refs.map((branch) => ({
+          name: branch.short_name,
+          sha: branch.hash,
+          isDefault: branch.name === result.head.target,
+          isProtected: null,
+        })),
+        ...(token ? { next: { token } } : {}),
+        incomplete: Boolean(token),
+      };
     } catch (error) {
       throw normalizeError(error, PLATFORM);
     }

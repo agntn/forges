@@ -159,6 +159,12 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
       note: Type.Optional(Type.String()),
     });
 
+  const branch = Type.Object({
+    name: Type.String(),
+    sha: Type.Union([Type.String(), Type.Null()]),
+    isDefault: Type.Union([Type.Boolean(), Type.Null()]),
+    isProtected: Type.Union([Type.Boolean(), Type.Null()]),
+  });
   const anything = answer(Type.Unknown());
   const anyPage = answer(page(Type.Unknown()));
   const anySearch = answer(searchPage(Type.Unknown()));
@@ -170,6 +176,7 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_repos_list: anyPage,
     forges_repos_get: anything,
     forges_repos_contents: anything,
+    forges_repos_branches: answer(page(branch, { incomplete: Type.Boolean() })),
     forges_repos_tags: anyPage,
     forges_repos_tree: anyPage,
     forges_repos_labels: anyPage,

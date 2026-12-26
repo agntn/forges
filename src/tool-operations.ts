@@ -50,6 +50,7 @@ import { isCommitSha } from "./repository-contents.ts";
 import type { ForgesPlatform } from "./tool-schemas.ts";
 import type { Provider } from "./provider.ts";
 import type {
+  BranchPage,
   CiJob,
   CiJobLog,
   CiJobLogOptions,
@@ -80,6 +81,7 @@ import type {
   IssueNumber,
   IssueRef,
   IssueState,
+  ListBranchesOptions,
   ListCiRunsOptions,
   ListCommentOptions,
   ListCommitChecksOptions,
@@ -772,6 +774,8 @@ export interface ListReleasesParams extends RepositoryParams {
   cursor?: string;
   perPage?: number;
 }
+
+export type ListBranchesParams = RepositoryParams & ListBranchesOptions;
 
 export interface ListTagsParams extends RepositoryParams {
   cursor?: string;
@@ -1479,6 +1483,16 @@ export async function listRepositoryTree(
     perPage: params.perPage,
   });
   return result(tree, { platform: params.platform });
+}
+
+export async function listBranches(
+  args: ListBranchesParams,
+): Promise<ForgesToolResult<BranchPage>> {
+  const params = repositoryTarget(args);
+  const provider = await readProvider(params.platform);
+  const { prefix, cursor, perPage } = params;
+  const page = await provider.repos.listBranches(repoOf(params), { prefix, cursor, perPage });
+  return result(page, { platform: params.platform });
 }
 
 export async function listTags(args: ListTagsParams): Promise<ForgesToolResult<PageResult<Tag>>> {

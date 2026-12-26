@@ -2,19 +2,21 @@
  * Pushin.eu provider implementation
  * GitHub shaped REST on pushin.eu/api/v1, built on `forges/pushin`, with key differences:
  * - Review threads come from the pull request's inline comments, resolved by their root
- * - Commits, contents, CI runs, tags and other people's repositories have no REST route
+ * - The REST adapter doesn't cover commits, files, CI runs or tags
  */
 
 import type {
   Actor,
+  Branch,
   ForgeProvider as Forge,
+  Page,
   ReviewComment,
   Thread as ForgeThread,
   ThreadRef,
 } from "forges";
 import { pushin } from "forges/pushin";
 
-import { ForgeBackedProvider, type ForgeOptions } from "./forge.ts";
+import { ForgeBackedProvider, type BranchRequest, type ForgeOptions } from "./forge.ts";
 import { conversationsOf, type ReviewConversation } from "./forge-model.ts";
 import { encodePathSegment, normalizeApiBaseURL } from "./base-url.ts";
 import { ForgesError } from "../errors.ts";
@@ -112,6 +114,21 @@ export class PushinProvider extends ForgeBackedProvider {
 
   protected override createForge(options: ForgeOptions): Forge {
     return pushin(options) as Forge;
+  }
+
+  /** Pushin sends no Link, even on a full page. */
+  protected override async branchPage({ repo, options }: BranchRequest): Promise<Page<Branch>> {
+    const owner = encodePathSegment(repo.owner, "Owner");
+    const name = encodePathSegment(repo.name, "Repository name");
+    const page = Number(options.cursor?.token ?? 1);
+    const rows = await this.client<{ name: string; commit: { sha: string } }[]>(
+      `/repos/${owner}/${name}/branches`,
+      { query: { page, per_page: options.perPage } },
+    );
+    return {
+      items: rows.map((raw) => ({ name: raw.name, sha: raw.commit.sha, raw })),
+      ...(rows.length === options.perPage ? { cursor: { token: String(page + 1) } } : {}),
+    };
   }
 
   /** `forges` keeps `merge_commit_sha` in `raw` alone. */

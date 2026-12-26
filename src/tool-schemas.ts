@@ -45,7 +45,7 @@ export function forgesToolSchemas() {
   const gitPlatform = platforms([...commonPlatforms, "artifacts"], gitDescription);
   const gitReadPlatform = platforms(
     [...commonPlatforms, "cursor-origin", "artifacts"],
-    `${gitDescription} Cursor Origin is experimental.`,
+    "Default github. Artifacts owner: namespace. Origin: experimental",
   );
   /** Repository tools take the owner inside `repo` as readily as on its own field. */
   const owner = Type.Optional(
@@ -478,6 +478,16 @@ export function forgesToolSchemas() {
       }),
     ),
     maxChars: maxChars("log"),
+  });
+  const listBranchesParameters = closed({
+    platform: gitReadPlatform,
+    owner,
+    repo,
+    prefix: Type.Optional(
+      Type.String({ description: "Case-sensitive branch prefix, e.g. release/", minLength: 1 }),
+    ),
+    cursor,
+    perPage,
   });
   const listTagsParameters = closed({ platform: originPlatform, owner, repo, cursor, perPage });
   const listLabelsParameters = closed({ platform, owner, repo, cursor, perPage });
@@ -1190,6 +1200,7 @@ export function forgesToolSchemas() {
     listCiRunsParameters,
     listCiJobsParameters,
     ciJobLogParameters,
+    listBranchesParameters,
     listTagsParameters,
     listLabelsParameters,
     listReleasesParameters,

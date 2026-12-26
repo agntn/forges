@@ -5,7 +5,7 @@
 [![license](https://npmx.dev/api/registry/badge/license/@agntn/forges)](https://npmx.dev/package/@agntn/forges)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/agntn/forges)
 
-⚒️ Every forge, ten resources, 77 agent tools. Ask for a pull request, not another client.
+⚒️ Every forge, ten resources. Ask for a pull request, not another client.
 
 ## Why?
 
@@ -23,7 +23,7 @@ Docs and an explorer for the same calls: [forges.agntn.dev](https://forges.agntn
 - 🆔 **IDs are strings.** Even when the API sent a number. A count the forge withholds is missing, not `0`.
 - 🫥 **Want to read as a guest?** Pass `{ token: "" }` on hosts that allow it.
   Cursor Origin needs a token even for reads.
-- 🤖 **77 shared agent tools.** MCP, Pi, OMP and the AI SDK use the same definitions. The CLI exposes 72 tool commands, excluding the five `_many` tools.
+- 🤖 **One set of tools.** MCP, Pi, OMP and the AI SDK share it. The CLI skips the `_many` tools.
 - 🚫 **Missing is 501.** Code search on Gitea is not an empty page. You get a `ForgesError` with status 501.
 - 🧭 **GitBucket is GitHub plus `baseURL`.** Forgejo and Codeberg are Gitea plus `baseURL`. Same class, different host.
 - 🚚 **Built with [danielroe/forges](https://github.com/danielroe/forges).** It handles forge requests and pagination. This package adds its own normalized API and agent tools.
@@ -51,7 +51,7 @@ const repo = await codeberg.repos.get({ owner: "forgejo", repo: "forgejo" });
 console.log(repo.fullName, repo.description, repo.defaultBranch);
 ```
 
-```
+```text
 forgejo/forgejo Beyond coding. We forge. forgejo
 ```
 
@@ -65,7 +65,7 @@ const hello = await github.repos.get({ owner: "octocat", repo: "Hello-World" });
 console.log(hello.fullName, hello.description, hello.defaultBranch);
 ```
 
-```
+```text
 octocat/Hello-World My first repository on GitHub! master
 ```
 
@@ -78,6 +78,7 @@ Every agent tool is a command too, except the `_many` ones, since a command take
 | Want to...           | Run                                                                         |
 | -------------------- | --------------------------------------------------------------------------- |
 | Read a repository    | `forges repos-get --repo octocat/Hello-World`                               |
+| Find a branch        | `forges repos-branches --repo octocat/Hello-World --prefix octocat-`        |
 | Find open bugs       | `forges issues-search-global --owner agntn --state open --labels '["bug"]'` |
 | Start the MCP server | `forges mcp`                                                                |
 
@@ -177,11 +178,11 @@ omp install @agntn/forges
 }
 ```
 
-MCP, Pi, OMP and the AI SDK all hit the same 77 tools. Of those, 25 write to the host. Whose name goes on that approval? Ask `forges_users_authenticated` before you send it. Details in the [Agents](https://forges.agntn.dev/guide/agents) guide.
+About to approve a pull request? Ask `forges_users_authenticated` whose name goes on it. The [Agents](https://forges.agntn.dev/guide/agents) guide lists the tools.
 
 ### AI SDK
 
-One import, all 77 tools, no wrappers to write.
+One import, all the tools, no wrappers to write.
 
 ```bash
 pnpm add @agntn/forges ai @ai-sdk/anthropic

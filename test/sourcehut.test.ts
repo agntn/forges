@@ -15,6 +15,31 @@ function serve(...data: unknown[]) {
 }
 
 describe("SourceHut services", () => {
+  it("crosses a page of tags to reach the next branch", async () => {
+    const HEAD = { name: "refs/heads/trunk" };
+    const { provider, fetch } = serve(
+      {
+        user: {
+          repository: { HEAD, references: { results: [{ name: "refs/tags/v1" }], cursor: "b2" } },
+        },
+      },
+      {
+        user: { repository: { HEAD, references: { results: [{ name: HEAD.name, target: sha }] } } },
+      },
+    );
+    await expect(provider.repos.listBranches(repo, { perPage: 5 })).rejects.toMatchObject({
+      status: 501,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    const first = await provider.repos.listBranches(repo);
+    expect(first).toEqual({ items: [], incomplete: true, nextCursor: expect.any(String) });
+    await expect(provider.repos.listBranches(repo, { cursor: first.nextCursor })).resolves.toEqual({
+      items: [{ name: "trunk", sha, isDefault: true, isProtected: null }],
+      incomplete: false,
+    });
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body)).variables.cursor).toBe("b2");
+  });
+
   it("uses the public instance for an empty base URL", async () => {
     const { fetch } = serve({ me: owner });
     await new SourcehutProvider({ baseURL: "", token: "test", fetch }).users.authenticated();

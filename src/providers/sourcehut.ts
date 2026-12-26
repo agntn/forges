@@ -4,9 +4,11 @@ import { AuthenticationError, ForgesError } from "../errors.ts";
 import { assertProviderConfig } from "../provider-config.ts";
 import type { Continued, ContinuedPage, Positioned } from "../provider.ts";
 import type {
+  BranchPage,
   CodeSearchItem,
   CodeSearchOptions,
   CommitSummary,
+  ListBranchesOptions,
   ListCommitOptions,
   ProviderConfig,
   RepoRef,
@@ -77,6 +79,16 @@ export class SourcehutProvider extends ForgeTreeProvider {
         ? String(raw.id)
         : mapped.id;
     return { ...mapped, id, cloneUrl: mapped.url };
+  }
+
+  protected override listBranches(
+    repo: RepoRef,
+    options?: Positioned<ListBranchesOptions>,
+  ): Promise<Continued<BranchPage>> {
+    if (options?.perPage !== undefined) {
+      return unsupported("SourceHut sets the refs page size. Omit perPage");
+    }
+    return super.listBranches(repo, options);
   }
 
   protected override listCommits(

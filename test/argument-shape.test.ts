@@ -23,6 +23,7 @@ const ISSUE = "{ owner, repo, number } as its first argument";
 const positional: [string, unknown[], string][] = [
   ["repos.get", ["o", "r"], REPO],
   ["repos.readContents", ["o", "r", "README.md"], REPO],
+  ["repos.listBranches", ["o", "r"], REPO],
   ["repos.listTags", ["o", "r"], REPO],
   ["repos.listLabels", ["o", "r"], REPO],
   ["contributionTemplates.list", ["o", "r", "issue"], REPO],
@@ -78,6 +79,7 @@ const pull = { ...repo, number: 1 };
 /** A bare string where the second object goes, which plain JavaScript passes silently. */
 const bareSecond: [string, unknown[], string][] = [
   ["repos.readContents", [repo, "README.md"], "{ path }"],
+  ["repos.listBranches", [repo, "fix/"], "{ prefix?, cursor?, perPage? }"],
   ["contributionTemplates.list", [repo, "issue"], "{ kind }"],
   ["contributionTemplates.get", [repo, "issue"], "{ kind, key }"],
   ["ciRuns.listJobs", [repo, "1"], "{ runId }"],

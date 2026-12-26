@@ -133,6 +133,37 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+it("continues from the refs header without confusing a lock with protection", async () => {
+  const fetch = serve(
+    at(REPO, () => repository),
+    (url) => {
+      if (url.pathname !== `${new URL(REPO).pathname}/refs`) return;
+      if (url.searchParams.get("continuationToken") === "refs/heads/topic/a+b") {
+        return Response.json({ value: [{ name: "refs/heads/topic/a+b", objectId: BASE }] });
+      }
+      return Response.json(
+        { value: [{ name: "refs/heads/main", objectId: SHA, isLocked: true }] },
+        { headers: { "x-ms-continuationtoken": "refs/heads/topic/a+b" } },
+      );
+    },
+  );
+  const azure = provider();
+  const first = await azure.repos.listBranches(wiki, { perPage: 1 });
+  expect(first).toEqual({
+    items: [{ name: "main", sha: SHA, isDefault: true, isProtected: null }],
+    incomplete: true,
+    nextCursor: expect.any(String),
+  });
+  expect(calls(fetch)[0]?.url.searchParams.get("$top")).toBe("1");
+  expect(calls(fetch)[0]?.url.searchParams.get("filter")).toBe("heads/");
+  await expect(
+    azure.repos.listBranches(wiki, { perPage: 1, cursor: first.nextCursor }),
+  ).resolves.toEqual({
+    items: [{ name: "topic/a+b", sha: BASE, isDefault: false, isProtected: null }],
+    incomplete: false,
+  });
+});
+
 describe("AzureDevOpsProvider owners", () => {
   it("discovers the organization without calling the token function", async () => {
     vi.stubEnv("AZURE_DEVOPS_EXT__DEFAULTS_ORGANIZATION", ORG);

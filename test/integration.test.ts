@@ -150,6 +150,7 @@ describe("createProvider factory", () => {
     ],
     ["readContributionTemplate", "Contribution template reads are not supported by this provider"],
     ["searchCode", "Code search is not supported by this provider"],
+    ["listBranches", "Branch listing is not supported by this provider"],
     ["listTags", "Tag listing is not supported by this provider"],
     ["listLabels", "Label listing is not supported by this provider"],
     ["listRepositoryTree", "Repository tree listing is not supported by this provider"],

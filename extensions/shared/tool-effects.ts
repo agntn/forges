@@ -13,6 +13,7 @@ export const toolEffects = {
   forges_repos_list: "hostedRead",
   forges_repos_get: "hostedRead",
   forges_repos_contents: "hostedRead",
+  forges_repos_branches: "hostedRead",
   forges_repos_tags: "hostedRead",
   forges_repos_tree: "hostedRead",
   forges_repos_labels: "hostedRead",

@@ -666,6 +666,26 @@ export interface ListReleasesOptions {
   perPage?: number;
 }
 
+/** A branch head. An unknown flag isn't false. */
+export interface Branch {
+  name: string;
+  sha: string | null;
+  isDefault: boolean | null;
+  isProtected: boolean | null;
+}
+
+/** Prefixes match the branch name, case included. */
+export interface ListBranchesOptions {
+  prefix?: string;
+  cursor?: string;
+  perPage?: number;
+}
+
+export interface BranchPage extends PageResult<Branch> {
+  /** More refs to read, or the forge cut the listing short. */
+  incomplete: boolean;
+}
+
 /** One Git tag of a repository. */
 export interface Tag {
   name: string;
@@ -1108,6 +1128,8 @@ export interface RepositoryResource {
     options: RepositoryContentsOptions & { path: string },
   ): Promise<RepositoryContents>;
   searchFile(repo: RepoRef, options: RepositoryFileSearchOptions): Promise<RepositoryFileSearch>;
+  /** Optional for standalone resources. Every Provider supplies it. */
+  listBranches?(repo: RepoRef, options?: ListBranchesOptions): Promise<BranchPage>;
   listTags(repo: RepoRef, options?: ListTagsOptions): Promise<PageResult<Tag>>;
   listLabels(repo: RepoRef, options?: ListLabelsOptions): Promise<PageResult<Label>>;
   listTree(repo: RepoRef, options?: ListRepositoryTreeOptions): Promise<RepositoryTreePage>;

@@ -258,6 +258,42 @@ describe("credentials", () => {
 });
 
 describe("repos", () => {
+  it("keeps the heads prefix with the Artifacts cursor and reads the symbolic HEAD", async () => {
+    const target = "refs/heads/topic/main";
+    const fetch = serve((url) => {
+      if (url.pathname !== `${new URL(REPO_URL).pathname}/refs`) return;
+      const more = url.searchParams.get("cursor") === "c+/=";
+      const name = more ? "topic/main" : "topic/dev";
+      return envelope(
+        {
+          head: { target, hash: HEAD },
+          refs: [{ name: `refs/heads/${name}`, short_name: name, hash: HEAD }],
+        },
+        more ? {} : { result_info: { cursor: "c+/=" } },
+      );
+    });
+    const ref = { owner: "tools", repo: "notes" };
+    const options = { perPage: 1, prefix: "topic/" };
+    const artifacts = provider();
+    const first = await artifacts.repos.listBranches(ref, options);
+    expect(first).toEqual({
+      items: [{ name: "topic/dev", sha: HEAD, isDefault: false, isProtected: null }],
+      nextCursor: expect.any(String),
+      incomplete: true,
+    });
+    await expect(
+      artifacts.repos.listBranches(ref, { ...options, cursor: first.nextCursor }),
+    ).resolves.toEqual({
+      items: [{ name: "topic/main", sha: HEAD, isDefault: true, isProtected: null }],
+      incomplete: false,
+    });
+    for (const index of [0, 1]) {
+      const { url } = sent(fetch, index);
+      expect(url.searchParams.get("prefix")).toBe("refs/heads/topic/");
+      expect(url.searchParams.get("limit")).toBe("1");
+    }
+  });
+
   it("maps a repository with the namespace as owner", async () => {
     serve(at(REPO_URL, () => envelope(repository({ description: "Field notes" }))));
 
