@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => {
   const repos = { list: vi.fn(), get: vi.fn(), readContents: vi.fn() };
   const contributionTemplates = { list: vi.fn(), get: vi.fn() };
   const code = { search: vi.fn() };
-  const ciRuns = { list: vi.fn(), listJobs: vi.fn(), readJobLog: vi.fn() };
+  const ciRuns = { list: vi.fn(), listJobs: vi.fn(), readJobLog: vi.fn(), rerunJob: vi.fn() };
   const commits = { list: vi.fn(), get: vi.fn(), readPatch: vi.fn() };
   const releases = { list: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn() };
   const issues = {
@@ -132,6 +132,7 @@ const toolNames = [
   "forges_ci_runs_list",
   "forges_ci_jobs_list",
   "forges_ci_jobs_log",
+  "forges_ci_jobs_rerun",
   "forges_commits_search",
   "forges_commits_list",
   "forges_commits_compare",
@@ -1557,6 +1558,21 @@ describe("Forges Pi extension", () => {
     expect(mocks.pullRequests.merge).not.toHaveBeenCalled();
   });
 
+  it("names the job and its dependents before Pi lets a rerun out", async () => {
+    const tool = requirePiTool(await registerPiTools(), "forges_ci_jobs_rerun");
+    const args = { repo: "org/demo", jobId: "81", account: "hubot" };
+    const confirm = vi.fn().mockResolvedValue(false);
+    await expect(
+      tool.execute("test", args, undefined, undefined, approvalPiContext(confirm)),
+    ).rejects.toThrow("cancelled by the user");
+    expect(confirm).toHaveBeenCalledWith(
+      "Rerun GitHub Actions job?",
+      expect.stringMatching(/org\/demo on GitHub.*hubot.*Job\s+81.*dependent jobs/s),
+      { signal: undefined },
+    );
+    expect(mocks.ciRuns.rerunJob).not.toHaveBeenCalled();
+  });
+
   it("shows the verdict and every inline comment before Pi submits a review", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
     mocks.users.authenticated.mockResolvedValue({ id: "2", login: "oritwoen" });
@@ -2379,6 +2395,7 @@ describe("Forges OMP extension", () => {
   it("marks read operations read-only and mutations as writes", async () => {
     const { tools } = await registerOmpTools();
     const mutationTools: Record<string, true> = {
+      forges_ci_jobs_rerun: true,
       forges_issues_create: true,
       forges_issues_update: true,
       forges_issues_transfer: true,
@@ -2489,7 +2506,7 @@ describe("Forges OMP extension", () => {
 
     await requireOmpTool(tools, "forges_ci_jobs_list").execute(
       "test",
-      { ...target, runId: "35448775016", cursor: "page-2" },
+      { ...target, runId: "35448775016", attempt: 0, cursor: "page-2" },
       undefined,
       undefined,
       unusedOmpContext,

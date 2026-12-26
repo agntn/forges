@@ -75,6 +75,7 @@ const expectedToolNames = [
   "forges_ci_runs_list",
   "forges_ci_jobs_list",
   "forges_ci_jobs_log",
+  "forges_ci_jobs_rerun",
   "forges_commits_search",
   "forges_commits_list",
   "forges_commits_compare",

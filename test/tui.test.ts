@@ -52,6 +52,27 @@ describe("Forges tool TUI", () => {
     );
   });
 
+  it("shows which job will rerun and which run to check afterwards", () => {
+    const name = "forges_ci_jobs_rerun";
+    const args = { repo: "org/demo", jobId: "81" };
+    const call = renderToolCall({ name, label: "Rerun", args, options: {} }, plain);
+    expect(call).toContain("org/demo (write) jobId 81");
+    const result = renderToolResult(
+      {
+        name,
+        result: {
+          content: [],
+          details: { platform: "github", result: { accepted: true, jobId: "81", runId: "17" } },
+        },
+        isError: false,
+        options: {},
+      },
+      plain,
+    );
+    expect(result).toContain("rerun accepted");
+    expect(result).toContain("run 17");
+  });
+
   it("renders a repository the caller wrote as one owner/name slug", () => {
     const read = renderToolCall(
       {

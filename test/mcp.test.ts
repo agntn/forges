@@ -36,7 +36,7 @@ const mocks = vi.hoisted(() => {
   };
   const contributionTemplates = { list: vi.fn(), get: vi.fn() };
   const code = { search: vi.fn() };
-  const ciRuns = { list: vi.fn(), listJobs: vi.fn(), readJobLog: vi.fn() };
+  const ciRuns = { list: vi.fn(), listJobs: vi.fn(), readJobLog: vi.fn(), rerunJob: vi.fn() };
   const commits = {
     search: vi.fn(),
     list: vi.fn(),
@@ -126,6 +126,7 @@ const toolNames = [
   "forges_ci_runs_list",
   "forges_ci_jobs_list",
   "forges_ci_jobs_log",
+  "forges_ci_jobs_rerun",
   "forges_commits_search",
   "forges_commits_list",
   "forges_commits_compare",
@@ -194,6 +195,7 @@ const toolNames = [
 ];
 
 const writingTools = new Set([
+  "forges_ci_jobs_rerun",
   "forges_issues_create",
   "forges_issues_update",
   "forges_issues_transfer",
@@ -305,6 +307,7 @@ describe("forges MCP server", () => {
         title: tool.title,
         readOnlyHint: !writingTools.has(tool.name),
         idempotentHint: ![
+          "forges_ci_jobs_rerun",
           "forges_issues_create",
           "forges_issues_comments_create",
           "forges_pull_requests_create",
@@ -717,6 +720,48 @@ describe("forges MCP server", () => {
     expect(JSON.parse(text(response.content))).toEqual({ platform: "github", result: runs });
   });
 
+  it("refuses a rerun signed by another login and returns a receipt, not a verdict", async () => {
+    const client = await connectTestClient();
+    const name = "forges_ci_jobs_rerun";
+    const args = { repo: "org/demo", jobId: "81", account: "hubot" };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "octocat" });
+    const refused = await client.callTool({ name, arguments: args });
+    expect(refused.isError).toBe(true);
+    expect(text(refused.content)).toContain('belongs to "octocat"');
+    expect(mocks.ciRuns.rerunJob).not.toHaveBeenCalled();
+
+    const receipt = { jobId: "81", runId: "17", accepted: true };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "hubot" });
+    mocks.ciRuns.rerunJob.mockResolvedValueOnce(receipt);
+    const reply = await client.callTool({ name, arguments: args });
+    expect(JSON.parse(text(reply.content))).toEqual({
+      platform: "github",
+      result: receipt,
+      note: expect.stringContaining("forges_ci_jobs_list"),
+    });
+    expect(mocks.ciRuns.rerunJob).toHaveBeenCalledExactlyOnceWith(
+      { owner: "org", repo: "demo" },
+      expect.objectContaining({ jobId: "81" }),
+    );
+  });
+
+  it("checks the login before listing a private run under the rerun account", async () => {
+    const client = await connectTestClient();
+    const name = "forges_ci_jobs_list";
+    const args = { repo: "org/demo", runId: "17", account: "hubot" };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "octocat" });
+    const refused = await client.callTool({ name, arguments: args });
+    expect(refused.isError).toBe(true);
+    expect(text(refused.content)).toContain('belongs to "octocat"');
+    expect(mocks.ciRuns.listJobs).not.toHaveBeenCalled();
+
+    const jobs = { items: [{ id: "92", attempt: 2, status: "queued" }], hasNextPage: false };
+    mocks.users.authenticated.mockResolvedValueOnce({ login: "hubot" });
+    mocks.ciRuns.listJobs.mockResolvedValueOnce(jobs);
+    const listed = await client.callTool({ name, arguments: args });
+    expect(JSON.parse(text(listed.content))).toMatchObject({ result: jobs });
+  });
+
   it("lists CI jobs and reads a job log through the shared operations", async () => {
     const jobs = { items: [{ id: "105912189006", conclusion: "failure" }], hasNextPage: false };
     const log = {
@@ -738,7 +783,7 @@ describe("forges MCP server", () => {
 
     const listed = await client.callTool({
       name: "forges_ci_jobs_list",
-      arguments: { repo: "agntn/forges", runId: "35448775016", perPage: 10 },
+      arguments: { repo: "agntn/forges", runId: "35448775016", attempt: 2, perPage: 10 },
     });
     const read = await client.callTool({
       name: "forges_ci_jobs_log",
@@ -747,7 +792,7 @@ describe("forges MCP server", () => {
 
     expect(mocks.ciRuns.listJobs).toHaveBeenCalledWith(
       { owner: "agntn", repo: "forges" },
-      { runId: "35448775016", cursor: undefined, perPage: 10 },
+      { runId: "35448775016", attempt: 2, cursor: undefined, perPage: 10 },
     );
     expect(mocks.ciRuns.readJobLog).toHaveBeenCalledWith(
       { owner: "agntn", repo: "forges" },

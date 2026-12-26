@@ -186,6 +186,9 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_ci_runs_list: anyPage,
     forges_ci_jobs_list: anyPage,
     forges_ci_jobs_log: anything,
+    forges_ci_jobs_rerun: answer(
+      Type.Object({ accepted: Type.Literal(true), jobId: Type.String(), runId: Type.String() }),
+    ),
     forges_commits_search: anySearch,
     forges_commits_list: anyPage,
     forges_commits_compare: anyPage,

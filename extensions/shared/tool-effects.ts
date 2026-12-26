@@ -23,6 +23,7 @@ export const toolEffects = {
   forges_ci_runs_list: "hostedRead",
   forges_ci_jobs_list: "hostedRead",
   forges_ci_jobs_log: "hostedRead",
+  forges_ci_jobs_rerun: "remoteCreate",
   forges_commits_search: "hostedRead",
   forges_commits_list: "hostedRead",
   forges_commits_compare: "hostedRead",

@@ -3,6 +3,7 @@ import { getToolEffect, toolApproval, toolEffects } from "../extensions/shared/t
 import { renderToolCall, renderToolResult } from "../extensions/shared/tui.ts";
 
 const writes = [
+  "forges_ci_jobs_rerun",
   "forges_releases_create",
   "forges_releases_update",
   "forges_issues_create",

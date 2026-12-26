@@ -1759,8 +1759,7 @@ describe("GitHubProvider", () => {
         { jobId: "105912189006" },
       );
 
-      expect(mocks.client).toHaveBeenNthCalledWith(
-        1,
+      expect(mocks.client.mock.calls[0]?.[0]).toBe(
         "/repos/octocat/hello-world/actions/jobs/105912189006",
       );
       expect(mocks.client).toHaveBeenNthCalledWith(
@@ -1903,8 +1902,7 @@ describe("GitHubProvider", () => {
       await expect(read).rejects.toThrow(
         'Job 132787963128 is not a GitHub Actions job: it is the check run "Workers Builds: agntn-forges" from cloudflare-workers-and-pages, which keeps no log on GitHub. Its summary comes with the check rows; details: https://dash.cloudflare.com/acct/workers/services/view/agntn-forges/production/builds/a3c9bd47',
       );
-      expect(mocks.client).toHaveBeenNthCalledWith(
-        2,
+      expect(mocks.client.mock.calls[1]?.[0]).toBe(
         "/repos/octocat/hello-world/check-runs/132787963128",
       );
     });
