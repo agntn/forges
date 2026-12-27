@@ -421,7 +421,7 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
   public readonly commits: CommitResource;
   public readonly releases: ReleaseResource;
   public readonly issues: Required<IssueResource>;
-  public readonly pullRequests: PullRequestResource;
+  public readonly pullRequests: Required<PullRequestResource>;
   public readonly users: UserResource;
   public readonly threads: ThreadResource;
   /** Named on every refusal from the base class, which runs before any platform code. */
@@ -983,6 +983,10 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
         assertPullRequestUpdate(input, this.#platform);
         return this.updatePullRequest(pull, input);
       },
+      markReady: async (pull) => {
+        this.#assertIssue(pull, "pullRequests.markReady");
+        return this.markPullRequestReady(pull);
+      },
       merge: async (pull, input = {}) => {
         this.#assertIssue(pull, "pullRequests.merge");
         assertMergeInput(input, this.#platform);
@@ -1526,6 +1530,9 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     _input: UpdatePullRequestInput,
   ): Promise<PullRequest> {
     return this.#unsupported("Pull request updates are not supported by this provider");
+  }
+  protected markPullRequestReady(_pull: IssueRef): Promise<PullRequest> {
+    return this.#unsupported("Marking a draft ready for review is not supported by this provider");
   }
   protected mergePullRequest(_pull: IssueRef, _input: MergePullRequestInput): Promise<PullRequest> {
     return this.#unsupported("Pull request merges are not supported by this provider");

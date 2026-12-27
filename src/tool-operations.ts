@@ -841,6 +841,8 @@ export type UpdatePullRequestParams = GetRepositoryItemParams &
   AccountParams &
   UpdatePullRequestInput;
 
+export type MarkPullRequestReadyParams = GetRepositoryItemParams & AccountParams;
+
 export type MergePullRequestParams = GetRepositoryItemParams &
   AccountParams &
   MergePullRequestInput;
@@ -2514,6 +2516,17 @@ export async function updatePullRequest(
       platform: params.platform,
       note: reassignmentNote(input, pullRequest.assignees),
     });
+  });
+}
+
+export async function markPullRequestReady(
+  args: MarkPullRequestReadyParams,
+): Promise<ForgesToolResult<PullRequest>> {
+  const params = repositoryTarget(args);
+  return withCredentialOperation(params.platform, async () => {
+    const provider = await authenticatedProvider(params.platform, params.account);
+    const pullRequest = await provider.pullRequests.markReady(issueOf(params));
+    return result(pullRequest, { platform: params.platform });
   });
 }
 

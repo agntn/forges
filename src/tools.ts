@@ -921,6 +921,20 @@ function defineTools(): ToolDefinition[] {
         call(signal, (operations) => operations.updatePullRequest(args)),
     }),
     defineTool({
+      name: "forges_pull_requests_ready",
+      title: forgeToolTitle("forges_pull_requests_ready", "Mark Ready for Review"),
+      description:
+        "Mark a GitHub draft pull request ready for review. GitHub may notify reviewers. Returns the updated pull request without merging it.",
+      snippet: "Take a GitHub pull request out of draft.",
+      guidelines: [
+        "Use forges_pull_requests_ready only when the user asks to mark a draft ready for review. Confirm the repository, number and account first.",
+      ],
+      ...effect("forges_pull_requests_ready"),
+      input: schemas.markPullRequestReadyParameters,
+      execute: (args, { signal }) =>
+        call(signal, (operations) => operations.markPullRequestReady(args)),
+    }),
+    defineTool({
       name: "forges_pull_requests_merge",
       title: forgeToolTitle("forges_pull_requests_merge", "Merge Pull Request"),
       description:

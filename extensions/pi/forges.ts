@@ -296,6 +296,18 @@ const confirm: Record<string, PiConfirm> = {
     title: "Update pull request?",
     message: updateApprovalMessage(await resolved<ForgesTools.UpdatePullRequestParams>(input)),
   }),
+  forges_pull_requests_ready: async (input) => {
+    const params = await resolved<ForgesTools.MarkPullRequestReadyParams>(input);
+    return {
+      title: "Mark draft ready for review?",
+      message: [
+        `Repository  ${approvalField(params.owner)}/${approvalField(params.repo)} on ${platformLabels[params.platform]}`,
+        ...accountLine(params.account),
+        `Number      #${params.number}`,
+        "GitHub may notify reviewers.",
+      ].join("\n"),
+    };
+  },
   forges_pull_requests_merge: async (input) => ({
     title: "Merge pull request?",
     message: mergeApprovalMessage(await resolved<ForgesTools.MergePullRequestParams>(input)),

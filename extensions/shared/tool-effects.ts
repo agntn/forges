@@ -76,6 +76,7 @@ export const toolEffects = {
   forges_pull_requests_comments_delete: "remoteDelete",
   forges_pull_requests_create: "remoteCreate",
   forges_pull_requests_update: "remoteUpdate",
+  forges_pull_requests_ready: "remoteUpdate",
   forges_pull_requests_merge: "remoteUpdate",
   forges_users_get: "hostedRead",
   forges_users_authenticated: "hostedRead",

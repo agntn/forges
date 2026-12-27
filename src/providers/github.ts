@@ -397,6 +397,7 @@ interface GitHubIssueSearchResponse {
 }
 
 interface GitHubPullRequest extends GitHubIssue {
+  node_id?: string;
   head: { ref: string; sha?: string | null; repo?: { full_name: string } | null };
   base: { ref: string; repo?: { full_name: string } | null };
   maintainer_can_modify?: boolean;
@@ -2721,16 +2722,19 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     }
   }
 
-  protected override async getPullRequest({
+  protected override async getPullRequest(pull: IssueRef): Promise<PullRequest> {
+    return this.mapPullRequest(await this.readPullRequest(pull));
+  }
+
+  private async readPullRequest({
     owner,
     repo,
     number: prNumber,
-  }: IssueRef): Promise<PullRequest> {
+  }: IssueRef): Promise<GitHubPullRequest> {
     try {
-      const data = await this.client<GitHubPullRequest>(
+      return await this.client<GitHubPullRequest>(
         `/repos/${encodePathSegment(owner, "Owner")}/${encodePathSegment(repo, "Repository name")}/pulls/${encodePathSegment(prNumber, "Number")}`,
       );
-      return this.mapPullRequest(data);
     } catch (error) {
       throw normalizeError(error, "github");
     }
@@ -2881,6 +2885,49 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
     } catch (error) {
       throw normalizeError(error, "github");
     }
+  }
+
+  protected override async markPullRequestReady(pull: IssueRef): Promise<PullRequest> {
+    const current = await this.readPullRequest(pull);
+    if (!current.node_id) {
+      throw new ForgesError("GitHub returned no node ID for the pull request", {
+        platform: "github",
+      });
+    }
+    try {
+      const data = await this.graphql<{
+        markPullRequestReadyForReview: { pullRequest: { isDraft: boolean } | null } | null;
+      }>(
+        `mutation MarkReady($id: ID!) {
+          markPullRequestReadyForReview(input: { pullRequestId: $id }) {
+            pullRequest { isDraft }
+          }
+        }`,
+        { id: current.node_id },
+      );
+      if (data.markPullRequestReadyForReview?.pullRequest?.isDraft !== false) {
+        throw new ForgesError("GitHub did not confirm the pull request is ready for review", {
+          platform: "github",
+        });
+      }
+    } catch (error) {
+      throw normalizeError(error, "github");
+    }
+    let updated: PullRequest;
+    try {
+      updated = await this.getPullRequest(pull);
+    } catch (error) {
+      throw new ForgesError("GitHub marked the pull request ready, but the follow-up read failed", {
+        platform: "github",
+        originalError: normalizeError(error, "github"),
+      });
+    }
+    if (updated.draft) {
+      throw new ForgesError("GitHub marked the pull request ready, but it still reads as a draft", {
+        platform: "github",
+      });
+    }
+    return updated;
   }
 
   /** The merge answers with the new commit only, so the pull request is read again. */
@@ -3641,7 +3688,7 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
       // GitBucket serves GitHub REST v3 but no GraphQL, so the endpoint is absent.
       if (error instanceof FetchError && (error.status === 404 || error.status === 405)) {
         throw new ForgesError(
-          `Review threads need the GitHub GraphQL API, which ${url} does not serve. REST-only hosts such as GitBucket cannot use thread operations.`,
+          `This operation needs the GitHub GraphQL API, which ${url} does not serve. Hosts such as GitBucket only support REST.`,
           { status: error.status, platform: "github", originalError: error },
         );
       }

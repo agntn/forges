@@ -60,6 +60,7 @@ const mocks = vi.hoisted(() => {
     get: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    markReady: vi.fn(),
     merge: vi.fn(),
     listComments: vi.fn(),
     createComment: vi.fn(),
@@ -185,6 +186,7 @@ const toolNames = [
   "forges_pull_requests_comments_delete",
   "forges_pull_requests_create",
   "forges_pull_requests_update",
+  "forges_pull_requests_ready",
   "forges_pull_requests_merge",
   "forges_users_get",
   "forges_users_authenticated",
@@ -1501,6 +1503,26 @@ describe("Forges Pi extension", () => {
     expect(mocks.pullRequests.update).not.toHaveBeenCalled();
   });
 
+  it("asks before taking a draft out for review", async () => {
+    const confirm = vi.fn().mockResolvedValue(false);
+    const tool = requirePiTool(await registerPiTools(), "forges_pull_requests_ready");
+    await expect(
+      tool.execute(
+        "test",
+        { repo: "agntn/forges", number: 5, account: "octocat" },
+        undefined,
+        undefined,
+        approvalPiContext(confirm),
+      ),
+    ).rejects.toThrow("cancelled");
+    expect(confirm).toHaveBeenCalledWith(
+      "Mark draft ready for review?",
+      "Repository  agntn/forges on GitHub\nAccount     octocat\nNumber      #5\nGitHub may notify reviewers.",
+      expect.any(Object),
+    );
+    expect(mocks.pullRequests.markReady).not.toHaveBeenCalled();
+  });
+
   it("shows the merge it asks about and merges after Pi approval", async () => {
     const confirm = vi.fn().mockResolvedValue(true);
     mocks.pullRequests.merge.mockResolvedValue({ ...writtenPullRequest, number: 5, merged: true });
@@ -2414,6 +2436,7 @@ describe("Forges OMP extension", () => {
       forges_pull_requests_comments_update: true,
       forges_pull_requests_comments_delete: true,
       forges_pull_requests_update: true,
+      forges_pull_requests_ready: true,
       forges_pull_requests_merge: true,
       forges_pull_requests_reviews_create: true,
       forges_pull_requests_reviews_dismiss: true,
