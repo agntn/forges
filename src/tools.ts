@@ -924,7 +924,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_pull_requests_ready",
       title: forgeToolTitle("forges_pull_requests_ready", "Mark Ready for Review"),
       description:
-        "Mark a GitHub draft pull request ready for review. GitHub may notify reviewers. Returns the updated pull request without merging it.",
+        "Mark a GitHub draft pull request ready for review. GitHub may notify reviewers. If it's already out of draft, the selected account only reads it. Returns the pull request without merging it.",
       snippet: "Take a GitHub pull request out of draft.",
       guidelines: [
         "Use forges_pull_requests_ready only when the user asks to mark a draft ready for review. Confirm the repository, number and account first.",

@@ -2889,6 +2889,7 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
 
   protected override async markPullRequestReady(pull: IssueRef): Promise<PullRequest> {
     const current = await this.readPullRequest(pull);
+    if (current.draft === false) return this.mapPullRequest(current);
     if (!current.node_id) {
       throw new ForgesError("GitHub returned no node ID for the pull request", {
         platform: "github",

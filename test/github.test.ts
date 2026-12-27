@@ -6076,6 +6076,12 @@ describe("GitHubProvider", () => {
       expect(mocks.client).toHaveBeenLastCalledWith("/repos/octocat/hello-world/pulls/99");
     });
 
+    it("only reads on a retry after GitHub has taken the PR out of draft", async () => {
+      mocks.client.mockResolvedValueOnce({ ...ghPullRequest, draft: false, node_id: "PR_abc" });
+      await expect(gh.pullRequests.markReady(pull)).resolves.toMatchObject({ draft: false });
+      expect(mocks.client.mock.calls).toEqual([["/repos/octocat/hello-world/pulls/99"]]);
+    });
+
     it("distinguishes a failed read from a failed write", async () => {
       mocks.client
         .mockResolvedValueOnce({ ...ghPullRequest, draft: true, node_id: "PR_abc" })
