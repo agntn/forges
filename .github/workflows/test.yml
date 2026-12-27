@@ -48,3 +48,6 @@ jobs:
 
       - name: Typecheck
         run: pnpm docs:typecheck
+
+      - name: Serve the docs without a host override
+        run: pnpm --dir docs test:dev
