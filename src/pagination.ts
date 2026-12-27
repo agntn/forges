@@ -87,7 +87,7 @@ export function parseLinkHeader(header: string | null | undefined): Record<strin
   }
 
   // A comma inside <...> belongs to the URL.
-  for (const [, url, rel] of header.matchAll(/<([^<>]+)>;\s*rel="([^"]+)"/g)) {
+  for (const [, url, rel] of header.matchAll(/<([^>]+)>;\s*rel="([^"]+)"/g)) {
     if (url !== undefined && rel !== undefined) {
       links[rel] = url;
     }

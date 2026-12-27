@@ -21,6 +21,11 @@ describe("parseLinkHeader", () => {
     expect(result).toEqual({ next: "https://api.github.com/repos?page=2" });
   });
 
+  it("keeps the path even when a cursor contains a raw opening bracket", () => {
+    const next = "/repos?cursor=a<b&page=2";
+    expect(parseLinkHeader(`<${next}>; rel="next"`)).toEqual({ next });
+  });
+
   it("parses multiple link entries", () => {
     const header =
       '<https://api.github.com/repos?page=2>; rel="next", ' +
