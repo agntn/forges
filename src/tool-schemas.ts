@@ -1080,6 +1080,7 @@ export function forgesToolSchemas() {
     ...listChanges,
     account,
   });
+  const markPullRequestReadyParameters = closed({ platform, owner, repo, number, account });
   const mergePullRequestParameters = closed({
     platform,
     owner,
@@ -1296,6 +1297,7 @@ export function forgesToolSchemas() {
     updateIssueParameters,
     createPullRequestParameters,
     updatePullRequestParameters,
+    markPullRequestReadyParameters,
     mergePullRequestParameters,
     userParameters,
     authenticatedUserParameters,

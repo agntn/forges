@@ -21,6 +21,7 @@ const writes = [
   "forges_pull_requests_comments_delete",
   "forges_pull_requests_create",
   "forges_pull_requests_update",
+  "forges_pull_requests_ready",
   "forges_pull_requests_merge",
   "forges_pull_requests_reviews_create",
   "forges_pull_requests_reviews_dismiss",

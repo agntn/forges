@@ -1311,6 +1311,8 @@ export interface PullRequestResource {
   get(pullRequest: IssueRef, options?: GetPullRequestOptions): Promise<PullRequest>;
   create(repo: RepoRef, input: CreatePullRequestInput): Promise<PullRequest>;
   update(pullRequest: IssueRef, input: UpdatePullRequestInput): Promise<PullRequest>;
+  /** Takes a GitHub pull request out of draft without merging it. */
+  markReady?(pullRequest: IssueRef): Promise<PullRequest>;
   /** Merges an open pull request and returns it as it is after the merge. */
   merge(pullRequest: IssueRef, input?: MergePullRequestInput): Promise<PullRequest>;
   listComments(pullRequest: IssueRef, options?: ListCommentOptions): Promise<PageResult<Comment>>;

@@ -6049,6 +6049,60 @@ describe("GitHubProvider", () => {
     });
   });
 
+  describe("pullRequests.markReady", () => {
+    const pull = { owner: "octocat", repo: "hello-world", number: 99 };
+
+    it("uses the node ID, not the REST number, then reads the updated PR", async () => {
+      mocks.client
+        .mockResolvedValueOnce({ ...ghPullRequest, draft: true, node_id: "PR_abc" })
+        .mockResolvedValueOnce({
+          data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } },
+        })
+        .mockResolvedValueOnce({ ...ghPullRequest, draft: false, title: "Updated" });
+
+      await expect(gh.pullRequests.markReady(pull)).resolves.toMatchObject({
+        draft: false,
+        title: "Updated",
+      });
+      expect(mocks.client).toHaveBeenNthCalledWith(2, "/graphql", {
+        method: "POST",
+        body: {
+          query: expect.stringContaining(
+            "markPullRequestReadyForReview(input: { pullRequestId: $id })",
+          ),
+          variables: { id: "PR_abc" },
+        },
+      });
+      expect(mocks.client).toHaveBeenLastCalledWith("/repos/octocat/hello-world/pulls/99");
+    });
+
+    it("only reads on a retry after GitHub has taken the PR out of draft", async () => {
+      mocks.client.mockResolvedValueOnce({ ...ghPullRequest, draft: false, node_id: "PR_abc" });
+      await expect(gh.pullRequests.markReady(pull)).resolves.toMatchObject({ draft: false });
+      expect(mocks.client.mock.calls).toEqual([["/repos/octocat/hello-world/pulls/99"]]);
+    });
+
+    it("distinguishes a failed read from a failed write", async () => {
+      mocks.client
+        .mockResolvedValueOnce({ ...ghPullRequest, draft: true, node_id: "PR_abc" })
+        .mockResolvedValueOnce({
+          data: { markPullRequestReadyForReview: { pullRequest: { isDraft: false } } },
+        })
+        .mockRejectedValueOnce(makeFetchError(503));
+      await expect(gh.pullRequests.markReady(pull)).rejects.toThrow(
+        "marked the pull request ready",
+      );
+    });
+
+    it("stops when GitHub refuses the transition", async () => {
+      mocks.client
+        .mockResolvedValueOnce({ ...ghPullRequest, draft: true, node_id: "PR_abc" })
+        .mockResolvedValueOnce({ errors: [{ message: "Not authorized" }] });
+      await expect(gh.pullRequests.markReady(pull)).rejects.toThrow("Not authorized");
+      expect(mocks.client).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("pullRequests.merge", () => {
     it.each([
       [

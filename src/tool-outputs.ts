@@ -254,6 +254,7 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_pull_requests_comments_delete: answer(deletion),
     forges_pull_requests_create: writtenPullRequest,
     forges_pull_requests_update: writtenPullRequest,
+    forges_pull_requests_ready: writtenPullRequest,
     forges_pull_requests_merge: writtenPullRequest,
     forges_users_get: anything,
     forges_users_authenticated: anything,

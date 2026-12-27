@@ -22,6 +22,7 @@ import {
   resetPinnedProviders,
   updateIssue,
   updatePullRequest,
+  markPullRequestReady,
   mergePullRequest,
   createPullRequestReview,
   dismissPullRequestReview,
@@ -213,6 +214,11 @@ const mocks = vi.hoisted(() => {
             updatedBy: login,
           })),
           createComment: vi.fn(async () => ({ id: "32", body: "posted", author: { login } })),
+          markReady: vi.fn(async ({ number }: { number: number }) => ({
+            number,
+            draft: false,
+            updatedBy: login,
+          })),
           merge: vi.fn(async ({ number }: { number: number }) => ({
             number,
             merged: true,
@@ -434,6 +440,15 @@ describe("configured provider", () => {
     });
 
     expect(JSON.parse(updated.content[0].text).note).toBeUndefined();
+  });
+
+  it("takes a draft out for review as the named account", async () => {
+    const ready = await markPullRequestReady({
+      repo: "agntn/forges",
+      number: 5,
+      account: "oritwoen",
+    });
+    expect(ready.details.result).toMatchObject({ number: 5, draft: false, updatedBy: "oritwoen" });
   });
 
   it("merges as the named account", async () => {
