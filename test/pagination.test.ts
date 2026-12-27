@@ -504,6 +504,23 @@ describe("paginate", () => {
 });
 
 describe("fetchAllPages", () => {
+  it("keeps both labels when the next link contains a comma", async () => {
+    const next = "/issues?labels=bug,docs&page=2&per_page=30";
+    const fetcher = async (url: string) => {
+      if (new URL(url).searchParams.has("page")) {
+        expect(url).toBe(`https://forge.example${next}`);
+        return { data: [2], headers: new Headers() };
+      }
+      return {
+        data: [1],
+        headers: new Headers({ Link: `<${next}>; rel="next", </issues?page=9>; rel="last"` }),
+      };
+    };
+
+    const url = "https://forge.example/issues?labels=bug,docs";
+    expect(await fetchAllPages(fetcher, { url })).toEqual([1, 2]);
+  });
+
   it("collects all pages into a flat array", async () => {
     let callCount = 0;
     const fetcher = async (_url: string) => {

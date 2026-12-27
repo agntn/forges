@@ -86,16 +86,8 @@ export function parseLinkHeader(header: string | null | undefined): Record<strin
     return links;
   }
 
-  // Split by comma to get individual link entries
-  const entries = header.split(",");
-
-  for (const entry of entries) {
-    // Match <url>; rel="relation"
-    const match = entry.match(/<([^>]+)>;\s*rel="([^"]+)"/);
-    if (!match) continue;
-
-    const url = match[1];
-    const rel = match[2];
+  // A comma inside <...> belongs to the URL.
+  for (const [, url, rel] of header.matchAll(/<([^<>]+)>;\s*rel="([^"]+)"/g)) {
     if (url !== undefined && rel !== undefined) {
       links[rel] = url;
     }
