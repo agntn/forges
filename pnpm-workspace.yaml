@@ -35,13 +35,13 @@ catalogs:
     "@nuxt/ui": 4.13.1
     "@oh-my-pi/omptype": 18.4.12
     "@oh-my-pi/pi-coding-agent": 18.4.12
-    "@types/node": 24.19.2
+    "@types/node": 24.19.5
     "@vueuse/core": 15.0.0
-    ai: 7.0.177
+    ai: 7.0.189
     jiti: 2.7.0
-    obuild: 0.4.45
+    obuild: 0.4.46
     shiki: 4.5.0
-    typebox: 1.4.7
+    typebox: 1.4.12
     typescript: 5.9.3
     vue-tsc: 3.3.14
     wrangler: 4.152.0
