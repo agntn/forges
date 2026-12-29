@@ -2712,6 +2712,18 @@ describe("Repository context in the system prompt", () => {
     expect(sections).toEqual({ cwd: "/somewhere" });
   });
 
+  it("keeps the checkout's remotes when Pi forces a system prompt", async () => {
+    await registerPiTools();
+    const handler = piHandlers.get("before_agent_start");
+    if (!handler) throw new Error("No Pi before_agent_start handler");
+    const result = await Reflect.apply(handler, undefined, [
+      { systemPrompt: "base", systemPromptOptions: { sections: {}, forceSystemPrompt: "base" } },
+      { cwd: checkout("git@github.com:agntn/forges.git") },
+    ]);
+
+    expect(result).toEqual({ systemPrompt: `base\n\n${section}` });
+  });
+
   it("appends the section to the OMP prompt and leaves a plain directory alone", async () => {
     await registerOmpTools();
     const handler = ompHandlers.get("before_agent_start");

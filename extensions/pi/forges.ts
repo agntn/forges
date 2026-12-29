@@ -2,14 +2,14 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 
-import type {
-  BeforeAgentStartEvent,
-  BeforeAgentStartEventResult,
-  ExtensionAPI,
-  ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { registerPiTools, type PiConfirm, type PiRenderers } from "@agntn/tools/pi";
+import {
+  registerPiPromptSection,
+  registerPiTools,
+  type PiConfirm,
+  type PiRenderers,
+} from "@agntn/tools/pi";
 
 import type * as ForgesTools from "../../dist/tool-operations.d.mts";
 import type * as ForgesToolList from "../../dist/tools.d.mts";
@@ -352,23 +352,6 @@ function statusRenderers(name: string, title: string): PiRenderers {
   };
 }
 
-/** A section, not a new prompt: Pi patches only what changed and the cache stays warm. */
-async function addRepositorySection(
-  event: BeforeAgentStartEvent,
-  ctx: ExtensionContext,
-): Promise<BeforeAgentStartEventResult | undefined> {
-  const section = await repositoryContext(ctx.cwd);
-  const sections = event.systemPromptOptions?.sections;
-  if (sections === undefined) {
-    if (section === undefined) return undefined;
-    const tagged = `<${REPOSITORY_SECTION}>\n${section}\n</${REPOSITORY_SECTION}>`;
-    return { systemPrompt: `${event.systemPrompt}\n\n${tagged}` };
-  }
-  if (section === undefined) delete sections[REPOSITORY_SECTION];
-  else sections[REPOSITORY_SECTION] = section;
-  return undefined;
-}
-
 /** Registers the forges tools, with their status lines and the approval dialogs. */
 export default async function forgesExtension(pi: ExtensionAPI): Promise<void> {
   const { forgesTools } = (await import(fromCheckout("tools"))) as typeof ForgesToolList;
@@ -380,7 +363,7 @@ export default async function forgesExtension(pi: ExtensionAPI): Promise<void> {
     ),
     confirm,
   });
-  pi.on("before_agent_start", addRepositorySection);
+  registerPiPromptSection(pi, REPOSITORY_SECTION, (ctx) => repositoryContext(ctx.cwd));
   pi.on("session_start", (_event, ctx) => {
     watches.restore(ctx.sessionManager.getBranch(), ctx);
   });
