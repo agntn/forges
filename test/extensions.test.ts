@@ -19,11 +19,11 @@ import type {
   ExtensionContext as PiExtensionContext,
   ToolDefinition as PiToolDefinition,
 } from "@earendil-works/pi-coding-agent";
+import { terminalRows } from "@agntn/tools/omp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { Value } from "typebox/value";
 
 import forgesOmpExtension from "../extensions/omp/forges.ts";
-import { terminalRows } from "../extensions/omp/rows.ts";
 import forgesPiExtension from "../extensions/pi/forges.ts";
 import { ForgesError, NotFoundError, RateLimitError } from "../src/errors.ts";
 import { resetPinnedProviders } from "../src/tool-operations.ts";
@@ -2361,6 +2361,27 @@ describe("Forges OMP extension", () => {
       " ",
       ..."(failed)",
     ]);
+  });
+
+  it("keeps the end of an OMP error after emoji with an extra variation selector", async () => {
+    const tool = requireOmpTool((await registerOmpTools()).tools, "forges_issues_get");
+    if (!tool.renderResult) throw new Error("Missing OMP result renderer");
+    const mark = "\u2705\uFE0F";
+    const text = `${mark.repeat(5)} done`;
+    const result = Reflect.apply(tool.renderResult, tool, [
+      { content: [{ type: "text", text }], details: {}, isError: true },
+      { expanded: false, isPartial: false },
+      {},
+    ]);
+
+    expect(renderedRows(result, 6)).toEqual([
+      `✗ ${mark.repeat(2)}`,
+      mark.repeat(3),
+      " done ",
+      "(faile",
+      "d)",
+    ]);
+    expect(renderedRows(result, 80)).toEqual([`✗ ${text} (failed)`]);
   });
 
   it("measures OMP row cells the way Bun.stringWidth does", () => {

@@ -7,7 +7,7 @@ import type {
   ExtensionAPI,
   ExtensionContext,
 } from "@oh-my-pi/pi-coding-agent";
-import { registerOmpTools, type OmpRenderers } from "@agntn/tools/omp";
+import { registerOmpTools, terminalRows, type OmpRenderers } from "@agntn/tools/omp";
 
 import type * as ForgesToolList from "../../dist/tools.d.mts";
 import {
@@ -19,7 +19,6 @@ import {
 } from "../shared/tui.ts";
 import { CheckWatches } from "../shared/check-watch.ts";
 import { REPOSITORY_SECTION, repositoryContext } from "../shared/repository-context.ts";
-import { terminalRows } from "./rows.ts";
 
 /** Source in a checkout, the build in the package; both imports stay literal for OMP to see. */
 async function loadTools(): Promise<typeof ForgesToolList> {

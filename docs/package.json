@@ -33,5 +33,5 @@
     "vue-tsc": "catalog:dev",
     "wrangler": "catalog:dev"
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.31.0"
 }
