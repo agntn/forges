@@ -31,6 +31,7 @@ import {
   type RepositoryTreeSlice,
 } from "../provider.ts";
 import type {
+  BranchRequirements,
   ProviderConfig,
   RepoRef,
   Repository,
@@ -146,6 +147,7 @@ import {
   type GitHubIssueTypeValue,
   type ResolvedIssueField,
 } from "./github-issue-fields.ts";
+import { readBranchRequirements } from "./github-branch-requirements.ts";
 import { mapBooleanRepositoryPermission } from "../repository-access.ts";
 import { mergeSettings } from "../repository-merge.ts";
 import { repositoryTimes } from "../repository-times.ts";
@@ -1391,6 +1393,26 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
   }
 
   // --- Repos ---
+
+  protected override async getBranchRequirements(
+    ref: RepoRef,
+    request: Readonly<{ branch: string }>,
+  ): Promise<BranchRequirements> {
+    try {
+      const route = `/repos/${encodePathSegment(ref.owner, "Owner")}/${encodePathSegment(ref.repo, "Repository name")}`;
+      const branch = encodeRefPathSegment(request.branch, "Branch");
+      if (!(await this.isGitHubHost(ref.owner, ref.repo))) {
+        return await super.getBranchRequirements(ref, request);
+      }
+      return await readBranchRequirements(this.client, {
+        route,
+        branch,
+        authenticated: this.authenticated,
+      });
+    } catch (error) {
+      throw normalizeError(error, "github");
+    }
+  }
 
   protected override async readRepositoryContents(
     { owner, repo }: RepoRef,

@@ -25,6 +25,7 @@ import { eventsOfKinds, isThreadEventKind, THREAD_EVENT_KINDS } from "./thread-e
 import type {
   AddSubIssueInput,
   BranchPage,
+  BranchRequirements,
   CiJob,
   CiJobLog,
   CiJobLogOptions,
@@ -479,6 +480,11 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
           },
           (positioned) => this.listBranches(ref, positioned),
         );
+      },
+      getBranchRequirements: async (ref, request) => {
+        assertRepoRef(ref, "repos.getBranchRequirements");
+        assertInput(request, { call: "repos.getBranchRequirements", shape: { branch: "string" } });
+        return this.getBranchRequirements(ref, request);
       },
       listTags: async (ref, options) => {
         assertRepoRef(ref, "repos.listTags");
@@ -1328,6 +1334,12 @@ export abstract class Provider<Raw extends ProviderRawTypes = ProviderRawTypes> 
     _options?: Positioned<ListBranchesOptions>,
   ): Promise<Continued<BranchPage>> {
     return this.#unsupported("Branch listing is not supported by this provider");
+  }
+  protected getBranchRequirements(
+    _repo: RepoRef,
+    _request: Readonly<{ branch: string }>,
+  ): Promise<BranchRequirements> {
+    return this.#unsupported("Branch requirements are not supported by this provider");
   }
   protected listTags(
     _repo: RepoRef,

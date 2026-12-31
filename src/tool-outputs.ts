@@ -186,6 +186,16 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
     forges_repos_get: anything,
     forges_repos_contents: anything,
     forges_repos_branches: answer(page(branch, { incomplete: Type.Boolean() })),
+    forges_repos_branch_requirements: answer(
+      Type.Object({
+        branch: Type.String(),
+        requiredChecks: Type.Array(
+          Type.Object({ name: Type.String(), appId: Type.Union([Type.String(), Type.Null()]) }),
+        ),
+        requiredApprovals: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
+        unavailable: Type.Array(Type.Enum(["branchProtection", "rulesets"])),
+      }),
+    ),
     forges_repos_tags: anyPage,
     forges_repos_tree: anyPage,
     forges_repos_labels: anyPage,

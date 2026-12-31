@@ -124,6 +124,7 @@ const toolNames = [
   "forges_repos_get",
   "forges_repos_contents",
   "forges_repos_branches",
+  "forges_repos_branch_requirements",
   "forges_repos_tags",
   "forges_repos_tree",
   "forges_repos_labels",

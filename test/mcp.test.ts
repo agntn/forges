@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => {
     readContents: vi.fn(),
     searchFile: vi.fn(),
     listBranches: vi.fn(),
+    getBranchRequirements: vi.fn(),
     listTags: vi.fn(),
     listTree: vi.fn(),
     listLabels: vi.fn(),
@@ -120,6 +121,7 @@ const toolNames = [
   "forges_repos_get",
   "forges_repos_contents",
   "forges_repos_branches",
+  "forges_repos_branch_requirements",
   "forges_repos_tags",
   "forges_repos_tree",
   "forges_repos_labels",
@@ -509,19 +511,29 @@ describe("forges MCP server", () => {
     });
   });
 
-  it("refuses a repository lookup when the token belongs to another login", async () => {
-    mocks.users.authenticated.mockResolvedValue({ id: "1", login: "octocat" });
-    const client = await connectTestClient();
+  it.each([
+    { name: "forges_repos_get", repoMethod: "get", args: {} },
+    {
+      name: "forges_repos_branch_requirements",
+      repoMethod: "getBranchRequirements",
+      args: { branch: "main" },
+    },
+  ] as const)(
+    "refuses $name when the token belongs to another login",
+    async ({ name, repoMethod, args }) => {
+      mocks.users.authenticated.mockResolvedValue({ id: "1", login: "octocat" });
+      const client = await connectTestClient();
 
-    const response = await client.callTool({
-      name: "forges_repos_get",
-      arguments: { repo: "agntn/forges", account: "hubot" },
-    });
+      const response = await client.callTool({
+        name,
+        arguments: { repo: "agntn/forges", account: "hubot", ...args },
+      });
 
-    expect(response.isError).toBe(true);
-    expect(text(response.content)).toContain('belongs to "octocat"');
-    expect(mocks.repos.get).not.toHaveBeenCalled();
-  });
+      expect(response.isError).toBe(true);
+      expect(text(response.content)).toContain('belongs to "octocat"');
+      expect(mocks.repos[repoMethod]).not.toHaveBeenCalled();
+    },
+  );
 
   it("reports an ambiguous repository as a tool error the model can act on", async () => {
     const client = await connectTestClient();
@@ -2712,6 +2724,28 @@ describe("forges MCP server", () => {
       },
     );
     expect(invalid.isError).toBe(true);
+  });
+
+  it("warns when the named account can read only some branch requirements", async () => {
+    const partial = {
+      branch: "release/1",
+      requiredChecks: [{ name: "lint", appId: "15368" }],
+      requiredApprovals: null,
+      unavailable: ["branchProtection"],
+    };
+    mocks.users.authenticated.mockResolvedValue({ id: "1", login: "octocat" });
+    mocks.repos.getBranchRequirements.mockResolvedValue(partial);
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "forges_repos_branch_requirements",
+      arguments: { repo: "agntn/forges", branch: "release/1", account: "octocat" },
+    });
+
+    expect(JSON.parse(text(response.content))).toMatchObject({
+      platform: "github",
+      result: partial,
+      note: expect.stringContaining("Partial requirements"),
+    });
   });
 
   it("keeps the cursor on a branch page with no prefix matches", async () => {

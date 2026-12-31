@@ -716,6 +716,17 @@ export interface BranchPage extends PageResult<Branch> {
   incomplete: boolean;
 }
 
+/** Requirements visible to the caller, including checks that never ran. */
+export interface BranchRequirements {
+  branch: string;
+  /** A null appId lets any app report that name. */
+  requiredChecks: { name: string; appId: string | null }[];
+  /** The highest visible minimum, or null when no count can be confirmed. */
+  requiredApprovals: number | null;
+  /** A missing source can raise the count or add checks. */
+  unavailable: ("branchProtection" | "rulesets")[];
+}
+
 /** One Git tag of a repository. */
 export interface Tag {
   name: string;
@@ -1179,6 +1190,7 @@ export interface RepositoryResource {
   searchFile(repo: RepoRef, options: RepositoryFileSearchOptions): Promise<RepositoryFileSearch>;
   /** Optional for standalone resources. Every Provider supplies it. */
   listBranches?(repo: RepoRef, options?: ListBranchesOptions): Promise<BranchPage>;
+  getBranchRequirements?(repo: RepoRef, request: { branch: string }): Promise<BranchRequirements>;
   listTags(repo: RepoRef, options?: ListTagsOptions): Promise<PageResult<Tag>>;
   listLabels(repo: RepoRef, options?: ListLabelsOptions): Promise<PageResult<Label>>;
   listTree(repo: RepoRef, options?: ListRepositoryTreeOptions): Promise<RepositoryTreePage>;

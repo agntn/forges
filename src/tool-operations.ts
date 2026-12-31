@@ -53,6 +53,7 @@ import type { ForgesPlatform } from "./tool-schemas.ts";
 import type { Provider } from "./provider.ts";
 import type {
   BranchPage,
+  BranchRequirements,
   CiJob,
   CiJobLog,
   CiJobLogOptions,
@@ -708,6 +709,7 @@ export interface ListRepositoriesParams extends OwnerParams {
 }
 
 export type GetRepositoryParams = RepositoryParams & AccountParams;
+export type GetBranchRequirementsParams = GetRepositoryParams & { branch: string };
 
 export interface ListContributionTemplatesParams extends RepositoryParams {
   readonly kind: ContributionTemplateKind;
@@ -1526,6 +1528,22 @@ export async function listBranches(
   const { prefix, cursor, perPage } = params;
   const page = await provider.repos.listBranches(repoOf(params), { prefix, cursor, perPage });
   return result(page, { platform: params.platform });
+}
+
+export async function getBranchRequirements(
+  args: GetBranchRequirementsParams,
+): Promise<ForgesToolResult<BranchRequirements>> {
+  const params = repositoryTarget(args);
+  const provider = await readProvider(params.platform, params.account);
+  const requirements = await provider.repos.getBranchRequirements(repoOf(params), {
+    branch: params.branch,
+  });
+  return result(requirements, {
+    platform: params.platform,
+    note: requirements.unavailable.length
+      ? "Partial requirements. The branch may need more checks or approvals."
+      : undefined,
+  });
 }
 
 export async function listTags(args: ListTagsParams): Promise<ForgesToolResult<PageResult<Tag>>> {
