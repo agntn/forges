@@ -10,7 +10,7 @@ interface Protection {
     contexts?: string[];
     checks?: { context: string; app_id?: number | null }[];
   };
-  required_pull_request_reviews?: { required_approving_review_count: number };
+  required_pull_request_reviews?: { required_approving_review_count?: number };
 }
 
 interface Branch {
@@ -19,11 +19,19 @@ interface Branch {
   protection?: Protection;
 }
 
+interface Workflow {
+  repository_id: number;
+  path: string;
+  ref?: string;
+  sha?: string;
+}
+
 interface Rule {
   type: string;
   parameters?: {
     required_status_checks?: { context: string; integration_id?: number | null }[];
     required_approving_review_count?: number;
+    workflows?: Workflow[];
   };
 }
 
@@ -58,13 +66,29 @@ async function readProtection(client: HttpClient, url: string): Promise<Protecti
 
 class Requirements {
   readonly checks = new Map<string, BranchRequirements["requiredChecks"][number]>();
-  readonly unavailable: BranchRequirements["unavailable"] = [];
+  readonly workflows = new Map<string, BranchRequirements["requiredWorkflows"][number]>();
+  readonly unavailable = new Set<BranchRequirements["unavailable"][number]>();
   approvals = 0;
 
   check(name: string, app?: number | null): void {
     if (!name || typeof name !== "string") invalid("check name");
     const appId = app == null || app === -1 ? null : String(app);
     this.checks.set(`${appId}:${name}`, { name, appId });
+  }
+
+  workflow({ repository_id: id, path, ref, sha }: Workflow): void {
+    if (
+      !Number.isSafeInteger(id) ||
+      id < 1 ||
+      !path ||
+      typeof path !== "string" ||
+      (ref !== undefined && typeof ref !== "string") ||
+      (sha !== undefined && typeof sha !== "string")
+    ) {
+      invalid("workflow reference");
+    }
+    const file = { repositoryId: String(id), path, ref: ref ?? null, sha: sha ?? null };
+    this.workflows.set(JSON.stringify(file), file);
   }
 
   reviews(count: number | undefined): void {
@@ -74,7 +98,11 @@ class Requirements {
 
   protection(source: Protection): void {
     const reviews = source.required_pull_request_reviews;
-    if (reviews) this.reviews(reviews.required_approving_review_count);
+    if (reviews) {
+      const count = reviews.required_approving_review_count;
+      if (count === undefined) this.unavailable.add("branchProtection");
+      else this.reviews(count);
+    }
     const status = source.required_status_checks;
     if (!status || status.enforcement_level === "off") return;
     const detailed = new Set<string>();
@@ -88,11 +116,20 @@ class Requirements {
   }
 
   rule({ type, parameters }: Rule): void {
-    if (type === "pull_request") this.reviews(parameters?.required_approving_review_count);
-    if (type !== "required_status_checks") return;
-    const checks = parameters?.required_status_checks;
-    if (!Array.isArray(checks)) invalid("required status checks");
-    for (const check of checks) this.check(check.context, check.integration_id);
+    if (type !== "pull_request" && type !== "required_status_checks" && type !== "workflows")
+      return;
+    if (parameters === undefined) {
+      this.unavailable.add("rulesets");
+    } else if (type === "pull_request") {
+      this.reviews(parameters.required_approving_review_count);
+    } else if (type === "workflows") {
+      if (!Array.isArray(parameters.workflows)) invalid("required workflows");
+      for (const workflow of parameters.workflows) this.workflow(workflow);
+    } else {
+      const checks = parameters.required_status_checks;
+      if (!Array.isArray(checks)) invalid("required status checks");
+      for (const check of checks) this.check(check.context, check.integration_id);
+    }
   }
 
   /** Keep earlier pages if the caller loses access partway through. */
@@ -116,13 +153,14 @@ class Requirements {
     return {
       branch,
       requiredChecks: [...this.checks.values()],
-      requiredApprovals: this.approvals || (this.unavailable.length ? null : 0),
-      unavailable: this.unavailable,
+      requiredWorkflows: [...this.workflows.values()],
+      requiredApprovals: this.approvals || (this.unavailable.size ? null : 0),
+      unavailable: [...this.unavailable],
     };
   }
 }
 
-/** The combined forge verb drops classic protection when the ruleset read fails. */
+/** Read the sources separately so a denied ruleset request can't hide classic protection. */
 export async function readBranchRequirements(
   client: HttpClient,
   {
@@ -142,7 +180,7 @@ export async function readBranchRequirements(
     const protection = authenticated
       ? await readProtection(client, `${url}/protection`)
       : undefined;
-    if (!protection) requirements.unavailable.push("branchProtection");
+    if (!protection) requirements.unavailable.add("branchProtection");
     const visible = protection ?? summary.protection;
     if (visible) requirements.protection(visible);
   }
@@ -150,7 +188,7 @@ export async function readBranchRequirements(
     await requirements.readRules(client, `${route}/rules/branches/${branch}`);
   } catch (error) {
     if (!denied(error)) throw error;
-    requirements.unavailable.push("rulesets");
+    requirements.unavailable.add("rulesets");
   }
   return requirements.result(summary.name);
 }

@@ -1541,7 +1541,7 @@ export async function getBranchRequirements(
   return result(requirements, {
     platform: params.platform,
     note: requirements.unavailable.length
-      ? "Partial requirements. The branch may need more checks or approvals."
+      ? "Partial requirements. The branch may need more checks, workflows or approvals."
       : undefined,
   });
 }

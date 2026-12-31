@@ -2730,6 +2730,9 @@ describe("forges MCP server", () => {
     const partial = {
       branch: "release/1",
       requiredChecks: [{ name: "lint", appId: "15368" }],
+      requiredWorkflows: [
+        { repositoryId: "42", path: ".github/workflows/test.yml", ref: "main", sha: null },
+      ],
       requiredApprovals: null,
       unavailable: ["branchProtection"],
     };

@@ -192,6 +192,14 @@ export function forgesToolOutputs(): Readonly<Record<ForgesToolName, TObject>> {
         requiredChecks: Type.Array(
           Type.Object({ name: Type.String(), appId: Type.Union([Type.String(), Type.Null()]) }),
         ),
+        requiredWorkflows: Type.Array(
+          Type.Object({
+            repositoryId: Type.String(),
+            path: Type.String(),
+            ref: Type.Union([Type.String(), Type.Null()]),
+            sha: Type.Union([Type.String(), Type.Null()]),
+          }),
+        ),
         requiredApprovals: Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]),
         unavailable: Type.Array(Type.Enum(["branchProtection", "rulesets"])),
       }),

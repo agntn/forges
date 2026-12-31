@@ -70,10 +70,75 @@ describe("GitHub branch requirements", () => {
         { name: "build", appId: "42" },
         { name: "never started", appId: null },
       ],
+      requiredWorkflows: [],
       requiredApprovals: 3,
       unavailable: [],
     });
   });
+
+  it("lists required workflows separately even when no status check is named", async () => {
+    const file = { repository_id: 42, path: ".github/workflows/ci.yml" };
+    const pinned = { ...file, sha: "a".repeat(40) };
+    const other = { ...file, repository_id: 7, ref: "refs/heads/main" };
+    const result = await read(({ pathname }) => {
+      if (pathname === path) return Response.json({ name: branch, protected: false });
+      if (pathname !== rules) throw new Error(pathname);
+      return Response.json([
+        { type: "workflows", parameters: { workflows: [file, pinned] } },
+        { type: "workflows", parameters: { workflows: [pinned, other] } },
+      ]);
+    });
+    expect(result).toEqual({
+      branch,
+      requiredChecks: [],
+      requiredWorkflows: [
+        { repositoryId: "42", path: file.path, ref: null, sha: null },
+        { repositoryId: "42", path: file.path, ref: null, sha: pinned.sha },
+        { repositoryId: "7", path: file.path, ref: other.ref, sha: null },
+      ],
+      requiredApprovals: 0,
+      unavailable: [],
+    });
+  });
+
+  it.each([null, 2])("keeps checks when classic reviews omit the count (minimum %s)", async (n) => {
+    const result = await read(({ pathname }) => {
+      if (pathname === path) return Response.json(summary);
+      if (pathname === rules) return Response.json(n === null ? [] : [approval(n)]);
+      return Response.json({
+        ...classic,
+        required_pull_request_reviews: {
+          dismiss_stale_reviews: false,
+          require_code_owner_reviews: true,
+        },
+      });
+    });
+    expect(result).toEqual({
+      branch,
+      requiredChecks: [{ name: "license", appId: null }],
+      requiredWorkflows: [],
+      requiredApprovals: n,
+      unavailable: ["branchProtection"],
+    });
+  });
+
+  it.each(["workflows", "required_status_checks", "pull_request"])(
+    "keeps the visible minimum when %s rules omit their parameters",
+    async (type) => {
+      const result = await read(({ pathname }) => {
+        if (pathname === path) return Response.json(summary);
+        if (pathname !== rules) return Response.json(classic);
+        return Response.json([{ type }, { type }, approval(3)]);
+      });
+      expect(result).toEqual({
+        branch,
+        requiredChecks: [{ name: "license", appId: null }],
+        requiredWorkflows: [],
+        requiredApprovals: 3,
+        unavailable: ["rulesets"],
+      });
+    },
+  );
 
   it("keeps classic checks and approvals when the rulesets are private", async () => {
     const result = await read(({ pathname }) => {
@@ -84,6 +149,7 @@ describe("GitHub branch requirements", () => {
     expect(result).toEqual({
       branch,
       requiredChecks: [{ name: "license", appId: null }],
+      requiredWorkflows: [],
       requiredApprovals: 2,
       unavailable: ["rulesets"],
     });
@@ -100,6 +166,7 @@ describe("GitHub branch requirements", () => {
       expect(result).toEqual({
         branch,
         requiredChecks: [{ name: "build", appId: "15368" }],
+        requiredWorkflows: [],
         requiredApprovals: null,
         unavailable: ["branchProtection"],
       });
@@ -116,6 +183,7 @@ describe("GitHub branch requirements", () => {
     expect(result).toEqual({
       branch,
       requiredChecks: [{ name: "build", appId: "15368" }],
+      requiredWorkflows: [],
       requiredApprovals: 1,
       unavailable: ["branchProtection", "rulesets"],
     });
@@ -139,6 +207,7 @@ describe("GitHub branch requirements", () => {
         { name: "build", appId: "15368" },
         { name: "license", appId: null },
       ],
+      requiredWorkflows: [],
       requiredApprovals: 2,
       unavailable: [],
     });
@@ -150,7 +219,13 @@ describe("GitHub branch requirements", () => {
       if (pathname === rules) return Response.json([approval(1)]);
       throw new Error(pathname);
     });
-    expect(result).toEqual({ branch, requiredChecks: [], requiredApprovals: 1, unavailable: [] });
+    expect(result).toEqual({
+      branch,
+      requiredChecks: [],
+      requiredWorkflows: [],
+      requiredApprovals: 1,
+      unavailable: [],
+    });
   });
 
   it("reports zero when an unprotected branch has no matching rules", async () => {
@@ -159,7 +234,13 @@ describe("GitHub branch requirements", () => {
       if (pathname === rules) return Response.json([]);
       throw new Error(pathname);
     });
-    expect(result).toEqual({ branch, requiredChecks: [], requiredApprovals: 0, unavailable: [] });
+    expect(result).toEqual({
+      branch,
+      requiredChecks: [],
+      requiredWorkflows: [],
+      requiredApprovals: 0,
+      unavailable: [],
+    });
   });
 
   it("doesn't silently stop on a repeated rules page", async () => {
@@ -179,7 +260,13 @@ describe("GitHub branch requirements", () => {
       if (pathname === rules) return Response.json([]);
       return Response.json({ message: "Branch not protected" }, { status: 404 });
     });
-    expect(result).toEqual({ branch, requiredChecks: [], requiredApprovals: 0, unavailable: [] });
+    expect(result).toEqual({
+      branch,
+      requiredChecks: [],
+      requiredWorkflows: [],
+      requiredApprovals: 0,
+      unavailable: [],
+    });
   });
 
   it("rejects a missing branch even though the rules route would return an empty list", async () => {
@@ -209,17 +296,18 @@ describe("GitHub branch requirements", () => {
     ).rejects.toMatchObject({ status: expected, platform: "github" });
   });
 
-  it.each(["pull_request", "required_status_checks"])(
-    "doesn't guess the parameters of %s",
-    async (type) => {
-      await expect(
-        read(({ pathname }) => {
-          if (pathname === path) return Response.json({ name: branch, protected: false });
-          return Response.json([{ type }]);
-        }),
-      ).rejects.toMatchObject({ status: 502 });
-    },
-  );
+  it.each([
+    { type: "pull_request", parameters: { required_approving_review_count: -1 } },
+    { type: "required_status_checks", parameters: { required_status_checks: false } },
+    { type: "workflows", parameters: { workflows: [{ path: "ci.yml" }] } },
+  ])("rejects malformed $type parameters", async (rule) => {
+    await expect(
+      read(({ pathname }) => {
+        if (pathname === path) return Response.json({ name: branch, protected: false });
+        return Response.json([rule]);
+      }),
+    ).rejects.toMatchObject({ status: 502 });
+  });
 
   it("refuses an invalid branch and unsupported providers before sending a request", async () => {
     const fetch = vi.fn();

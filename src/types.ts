@@ -721,9 +721,16 @@ export interface BranchRequirements {
   branch: string;
   /** A null appId lets any app report that name. */
   requiredChecks: { name: string; appId: string | null }[];
+  /** A workflow file identifies what must run, not the names of its checks. */
+  requiredWorkflows: {
+    repositoryId: string;
+    path: string;
+    ref: string | null;
+    sha: string | null;
+  }[];
   /** The highest visible minimum, or null when no count can be confirmed. */
   requiredApprovals: number | null;
-  /** A missing source can raise the count or add checks. */
+  /** An incomplete source can hide stricter requirements. */
   unavailable: ("branchProtection" | "rulesets")[];
 }
 
