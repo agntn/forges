@@ -498,6 +498,16 @@ export function forgesToolSchemas() {
     }),
     account,
   });
+  const branchRequirementsParameters = closed({
+    platform: platforms(["github"], "GitHub only"),
+    owner,
+    repo,
+    branch: Type.String({
+      description: "Exact branch name, such as main or release/1.x",
+      minLength: 1,
+    }),
+    account,
+  });
   const listBranchesParameters = closed({
     platform: gitReadPlatform,
     owner,
@@ -1253,6 +1263,7 @@ export function forgesToolSchemas() {
     ciJobLogParameters,
     rerunCiJobParameters,
     listBranchesParameters,
+    branchRequirementsParameters,
     listTagsParameters,
     listLabelsParameters,
     listReleasesParameters,

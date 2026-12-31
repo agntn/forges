@@ -158,6 +158,17 @@ function defineTools(): ToolDefinition[] {
       execute: (args, { signal }) => call(signal, (operations) => operations.listBranches(args)),
     }),
     defineTool({
+      name: "forges_repos_branch_requirements",
+      title: forgeToolTitle("forges_repos_branch_requirements", "Get Branch Requirements"),
+      description:
+        "Which checks, workflows and approvals does a GitHub branch require? Read classic protection and matching rulesets, including checks that never started. Workflow files are separate from check names. If unavailable names either source, the approval count is a lower bound or null if unknown.",
+      snippet: "Find required GitHub checks, workflows and approvals before CI starts.",
+      ...effect("forges_repos_branch_requirements"),
+      input: schemas.branchRequirementsParameters,
+      execute: (args, { signal }) =>
+        call(signal, (operations) => operations.getBranchRequirements(args)),
+    }),
+    defineTool({
       name: "forges_repos_tags",
       title: forgeToolTitle("forges_repos_tags", "List Repository Tags"),
       description:
