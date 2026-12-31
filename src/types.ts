@@ -63,6 +63,12 @@ export interface Repository {
   fullName: string;
   description: string;
   private: boolean;
+  archived?: boolean;
+  disabled?: boolean;
+  /** Whether Issues is enabled, even with an empty backlog. */
+  hasIssues?: boolean;
+  /** Whether Discussions is enabled, regardless of activity. */
+  hasDiscussions?: boolean;
   defaultBranch: string;
   url: string;
   cloneUrl: string;
