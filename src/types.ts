@@ -368,6 +368,10 @@ export interface PullRequest extends PullRequestSearchItem {
   headRepository?: string | null;
   /** Maintainer edits on an open GitHub fork. Missing isn't false. */
   maintainerCanModify?: boolean;
+  /** Users GitHub still lists for review, not draft reviews. */
+  requestedReviewers?: Array<{ login: string }>;
+  /** Teams GitHub still lists for review. Missing isn't an empty list. */
+  requestedTeams?: Array<{ slug: string; name: string }>;
   mergeable: boolean | null;
   mergeStatus: string;
   /**

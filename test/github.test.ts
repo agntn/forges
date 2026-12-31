@@ -4386,6 +4386,8 @@ describe("GitHubProvider", () => {
         data: [
           {
             ...ghPullRequest,
+            requested_reviewers: [],
+            requested_teams: [],
             mergeable: undefined,
             mergeable_state: undefined,
           },
@@ -4401,6 +4403,8 @@ describe("GitHubProvider", () => {
         number: 99,
         title: "Add dark mode",
         assignees: [{ login: "maintainer" }],
+        requestedReviewers: [],
+        requestedTeams: [],
         sourceBranch: "feature/dark-mode",
         targetBranch: "main",
         merged: false,
@@ -5643,11 +5647,46 @@ describe("GitHubProvider", () => {
       expect(pr.closingIssues).toBeNull();
     });
 
-    it("makes no extra request and adds no field by default", async () => {
+    it("keeps requested users and teams separate from assignees even after merge", async () => {
+      mocks.client.mockResolvedValueOnce({
+        ...ghPullRequest,
+        state: "closed",
+        merged: true,
+        draft: false,
+        requested_reviewers: [
+          { login: "alice", id: 8 },
+          { login: "bob", id: 9 },
+        ],
+        requested_teams: [{ slug: "dark-mode", name: "Dark Mode", id: 42 }],
+      });
+
+      const pr = await gh.pullRequests.get({ owner: "octocat", repo: "hello-world", number: 99 });
+
+      expect(pr.requestedReviewers).toEqual([{ login: "alice" }, { login: "bob" }]);
+      expect(pr.requestedTeams).toEqual([{ slug: "dark-mode", name: "Dark Mode" }]);
+      expect(pr.assignees).toEqual([{ login: "maintainer" }]);
+      expect(mocks.client).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps team requests when GitHub leaves out the users", async () => {
+      mocks.client.mockResolvedValueOnce({
+        ...ghPullRequest,
+        requested_teams: [{ slug: "docs", name: "Docs" }],
+      });
+
+      const pr = await gh.pullRequests.get({ owner: "octocat", repo: "hello-world", number: 99 });
+
+      expect(pr).not.toHaveProperty("requestedReviewers");
+      expect(pr.requestedTeams).toEqual([{ slug: "docs", name: "Docs" }]);
+    });
+
+    it("makes no extra request and leaves unreported fields out", async () => {
       mocks.client.mockResolvedValueOnce(ghPullRequest);
 
       const pr = await gh.pullRequests.get({ owner: "octocat", repo: "hello-world", number: 99 });
 
+      expect(pr).not.toHaveProperty("requestedReviewers");
+      expect(pr).not.toHaveProperty("requestedTeams");
       expect(pr).not.toHaveProperty("closingIssues");
       expect(mocks.client).toHaveBeenCalledTimes(1);
     });

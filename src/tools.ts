@@ -654,7 +654,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_pull_requests_list",
       title: forgeToolTitle("forges_pull_requests_list", "List Pull Requests"),
       description:
-        "List normalized pull requests, which GitLab calls merge requests, for one repository, optionally filtered by state. Bodies are omitted here; read a single body with forges_pull_requests_get.",
+        "List pull requests (merge requests on GitLab) for one repository, optionally filtered by state. GitHub rows include requestedReviewers and requestedTeams when reported. Read the body with forges_pull_requests_get.",
       snippet: "List repository pull requests across GitHub, GitLab, Gitea, or Bitbucket.",
       ...effect("forges_pull_requests_list"),
       input: schemas.listPullRequestsParameters,
@@ -691,7 +691,7 @@ function defineTools(): ToolDefinition[] {
     defineTool({
       name: "forges_pull_requests_get",
       title: forgeToolTitle("forges_pull_requests_get", "Get Pull Request"),
-      description: `Get one pull request, called a merge request on GitLab, by number: body, branches, head revision, draft and merged state, mergeability, provider merge status, and the landed merge commit SHA. On GitHub, headRepository names the source repo or is null if unavailable. For open PRs from forks, maintainerCanModify reports the edit setting, not your push access. Missing isn't false. Pass closingIssues to also list the issues it closes on merge. The body comes one bounded slice at a time, like forges_issues_get: while nextOffset is not null, call again with offset set to nextOffset and the returned bodyHash, or raise maxChars; a 409 means the body was edited in between, so start again from offset 0.`,
+      description: `Get one pull request (merge request on GitLab) by number: body, branches, head revision, draft and merged state, mergeability, provider merge status and landed merge commit SHA. On GitHub, requestedReviewers and requestedTeams list outstanding review requests. A request alone doesn't block a merge. An empty list means none; a missing one is unknown. headRepository names the source repo or is null if unavailable. For open PRs from forks, maintainerCanModify reports the edit setting, not your push access. Missing isn't false. Pass closingIssues to also list the issues it closes on merge. While nextOffset isn't null, call again with offset set to nextOffset and the returned bodyHash, or raise maxChars. A 409 means the body changed. Start again from offset 0.`,
       snippet: "Get one pull request from GitHub, GitLab, Gitea, or Bitbucket.",
       guidelines: [
         "Use forges_pull_requests_get when the exact pull-request number is known; for several, forges_pull_requests_get_many takes them in one call.",
@@ -743,7 +743,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_pull_requests_reviews",
       title: forgeToolTitle("forges_pull_requests_reviews", "List Pull Request Reviews"),
       description:
-        "List the reviews given on one pull request, each normalized to approved, changes_requested, commented, dismissed, or pending, with its author, body, reviewed revision, time, and URL. Unanswered review requests are left out, and GitLab entries are its approvals plus each reviewer's stance. Bodies are truncated here; use forges_pull_requests_reviews_get for a full GitHub or Gitea review. Inline comments are the threads forges_threads_list reads.",
+        "List reviews on one pull request, each normalized to approved, changes_requested, commented, dismissed, or pending, with its author, body, reviewed revision, time, and URL. A pending review is a draft. For outstanding GitHub review requests, use forges_pull_requests_get. GitLab entries are its approvals plus each reviewer's stance. Bodies are truncated here; use forges_pull_requests_reviews_get for a full GitHub or Gitea review. Inline comments are the threads forges_threads_list reads.",
       snippet: "Read the reviews on a pull request on GitHub, GitLab, or Gitea.",
       guidelines: [
         "Use forges_pull_requests_reviews to see who approved or requested changes before calling a pull request ready.",

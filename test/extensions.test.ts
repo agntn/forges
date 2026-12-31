@@ -506,7 +506,7 @@ describe("Forges Pi extension", () => {
     expect(untyped).toEqual([]);
   });
 
-  it("types the push target of a pull request with room for no answer", async () => {
+  it("checks optional GitHub fork settings and review requests on a pull request", async () => {
     const tools = await registerPiTools();
     const slice = { offset: 0, nextOffset: null, truncated: false, length: 0, bodyHash: "0" };
     const schema = requirePiTool(tools, "forges_pull_requests_get").outputSchema;
@@ -522,6 +522,10 @@ describe("Forges Pi extension", () => {
     expect(fits({})).toBe(true);
     expect(fits({ headRepository: 1 })).toBe(false);
     expect(fits({ maintainerCanModify: "false" })).toBe(false);
+    expect(fits({ requestedReviewers: [{ login: "alice" }], requestedTeams: [] })).toBe(true);
+    expect(fits({ requestedTeams: [{ slug: "docs", name: "Docs" }] })).toBe(true);
+    expect(fits({ requestedReviewers: [{ slug: "docs" }] })).toBe(false);
+    expect(fits({ requestedTeams: [{ login: "alice" }] })).toBe(false);
   });
 
   it("hands back a created issue whose shape slipped instead of asking for a retry", async () => {

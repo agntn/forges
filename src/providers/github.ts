@@ -405,6 +405,8 @@ interface GitHubPullRequest extends GitHubIssue {
   head: { ref: string; sha?: string | null; repo?: { full_name: string } | null };
   base: { ref: string; repo?: { full_name: string } | null };
   maintainer_can_modify?: boolean;
+  requested_reviewers?: Array<{ login: string }> | null;
+  requested_teams?: Array<{ slug: string; name: string }> | null;
   merged?: boolean;
   merged_at?: string | null;
   merged_by?: { login: string } | null;
@@ -771,6 +773,17 @@ function issueMetadata(raw: GitHubIssue): Pick<Issue, "type" | "fields" | "openB
     ...(type !== undefined && { type }),
     ...(fields !== undefined && { fields }),
     ...(typeof openBlockers === "number" && { openBlockers }),
+  };
+}
+
+/** Even a merged PR can still name reviewers. */
+function reviewRequests({
+  requested_reviewers: users,
+  requested_teams: teams,
+}: GitHubPullRequest): Pick<PullRequest, "requestedReviewers" | "requestedTeams"> {
+  return {
+    ...(users && { requestedReviewers: users.map(({ login }) => ({ login })) }),
+    ...(teams && { requestedTeams: teams.map(({ slug, name }) => ({ slug, name })) }),
   };
 }
 
@@ -1323,6 +1336,7 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
       mergedBy: merged && raw.merged_by ? { login: raw.merged_by.login } : null,
       headSha: raw.head.sha ?? "",
       ...pullRequestPushTarget(raw),
+      ...reviewRequests(raw),
       mergeable: raw.mergeable ?? null,
       mergeStatus: raw.mergeable_state ?? "",
     };
