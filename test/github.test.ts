@@ -4532,6 +4532,7 @@ describe("GitHubProvider", () => {
       {
         id: 54007639968,
         context: "CLA Signing",
+        creator: { id: 123 },
         state: "failure",
         target_url: null,
         url: "https://api.github.com/repos/octocat/hello-world/statuses/cb9d4e5dc0f07fd9504b74e6ef58c37e9a32af38",
@@ -4570,7 +4571,7 @@ describe("GitHubProvider", () => {
           headers: makeHeaders(),
         })
         .mockResolvedValueOnce({
-          data: { total_count: 1, check_runs: [ghCheckRun(6001)] },
+          data: { total_count: 1, check_runs: [{ ...ghCheckRun(6001), app: { id: 15368 } }] },
           headers: makeHeaders(),
         });
 
@@ -4592,7 +4593,7 @@ describe("GitHubProvider", () => {
         query: { page: "1", per_page: "29" },
       });
       expect(result).toEqual({
-        items: [...statuses, checkRun(6001)],
+        items: [...statuses, { ...checkRun(6001), appId: "15368" }],
         totalCount: 3,
       });
     });
@@ -4707,7 +4708,7 @@ describe("GitHubProvider", () => {
       expect(mocks.rawFetch).not.toHaveBeenCalled();
     });
 
-    it("lists the commit statuses of the head revision before its check runs", async () => {
+    it("lists statuses first and distinguishes apps reporting the same check", async () => {
       mocks.client.mockResolvedValueOnce(ghPullRequest);
       mocks.rawFetch
         .mockResolvedValueOnce({
@@ -4715,7 +4716,15 @@ describe("GitHubProvider", () => {
           headers: makeHeaders(),
         })
         .mockResolvedValueOnce({
-          data: { total_count: 1, check_runs: [ghCheckRun(6001)] },
+          data: {
+            total_count: 4,
+            check_runs: [
+              { ...ghCheckRun(6001), name: "build", app: { id: 15368 } },
+              { ...ghCheckRun(6002), name: "build", app: { id: 42 } },
+              { ...ghCheckRun(6003), app: null },
+              { ...ghCheckRun(6004), app: { slug: "ci" } },
+            ],
+          },
           headers: makeHeaders(),
         });
 
@@ -4734,9 +4743,15 @@ describe("GitHubProvider", () => {
         url: `${revision}/check-runs`,
         query: { page: "1", per_page: "9" },
       });
-      expect(result).toEqual({
-        items: [...statuses, checkRun(6001)],
-        totalCount: 3,
+      expect(result).toStrictEqual({
+        items: [
+          ...statuses,
+          { ...checkRun(6001), name: "build", appId: "15368" },
+          { ...checkRun(6002), name: "build", appId: "42" },
+          checkRun(6003),
+          checkRun(6004),
+        ],
+        totalCount: 6,
       });
     });
 
