@@ -843,6 +843,27 @@ describe("GitHubProvider", () => {
       });
     });
 
+    it("keeps GitHub flags only on the rows that report them", async () => {
+      const items = raws(
+        { ...ghRepo, archived: true, disabled: false, has_issues: false, has_discussions: true },
+        { ...ghRepo, archived: null, disabled: true, has_issues: "false" },
+      );
+      forge.repos.byOwner.mockReturnValueOnce(listing({ items }));
+
+      const [reported, partial] = (await gh.repos.list("octocat")).items;
+
+      expect(reported).toMatchObject({
+        archived: true,
+        disabled: false,
+        hasIssues: false,
+        hasDiscussions: true,
+      });
+      expect(partial).toMatchObject({ disabled: true });
+      expect(partial).not.toHaveProperty("archived");
+      expect(partial).not.toHaveProperty("hasIssues");
+      expect(partial).not.toHaveProperty("hasDiscussions");
+    });
+
     it("keeps activity times on every listed row", async () => {
       forge.repos.byOwner.mockReturnValueOnce(
         listing({
@@ -889,6 +910,31 @@ describe("GitHubProvider", () => {
       expect(repo.isFork).toBe(false);
       expect(repo.parent).toBeNull();
       expect(repo.viewerPermission).toBe("read");
+      expect(repo).not.toHaveProperty("archived");
+      expect(repo).not.toHaveProperty("disabled");
+      expect(repo).not.toHaveProperty("hasIssues");
+      expect(repo).not.toHaveProperty("hasDiscussions");
+    });
+
+    it("keeps repository status separate from Issues and Discussions settings", async () => {
+      forge.repos.get.mockResolvedValueOnce({
+        raw: {
+          ...ghRepo,
+          archived: false,
+          disabled: true,
+          has_issues: true,
+          has_discussions: false,
+        },
+      });
+
+      const repo = await gh.repos.get({ owner: "octocat", repo: "hello-world" });
+
+      expect(repo).toMatchObject({
+        archived: false,
+        disabled: true,
+        hasIssues: true,
+        hasDiscussions: false,
+      });
     });
 
     it("maps a fork parent and the highest viewer permission", async () => {

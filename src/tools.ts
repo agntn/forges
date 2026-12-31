@@ -112,7 +112,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_repos_list",
       title: forgeToolTitle("forges_repos_list", "List Repositories"),
       description:
-        "List the repositories owned by one user or organization on GitHub, GitLab, Gitea, or Forgejo, or in a Cloudflare Artifacts namespace, normalized to one shape. A row leaves out an owner that repeats the one asked for, and the merge settings, which come with forges_repos_get. Rows keep createdAt, updatedAt and pushedAt where the platform reports them. Results are paged: pass nextCursor back as cursor instead of assuming the first page is everything.",
+        "List repositories for a user or organization on GitHub, GitLab, Gitea or Forgejo, or in a Cloudflare Artifacts namespace. Rows omit the owner if it matches the one you asked for. Use forges_repos_get for merge settings. Rows keep createdAt, updatedAt and pushedAt where available. GitHub can report archived, disabled, hasIssues and hasDiscussions. A missing flag doesn't mean false. Pass nextCursor back as cursor for the next page.",
       snippet:
         "List repositories through GitHub, GitLab, Gitea, Bitbucket, or Cloudflare Artifacts.",
       ...effect("forges_repos_list"),
@@ -124,7 +124,7 @@ function defineTools(): ToolDefinition[] {
       name: "forges_repos_get",
       title: forgeToolTitle("forges_repos_get", "Get Repository"),
       description:
-        "Get one repository by owner and name, including visibility, default branch, fork parent, viewerPermission, merge settings, URLs, owner and timestamps. On GitHub, pass the same account as on the planned write to check that login's access without switching the default. A null viewerPermission means the platform omitted access metadata. A null merge means the platform kept its settings back, as GitHub does without push access and GitLab without a token, or has no pull requests to merge, as Cloudflare Artifacts. It never means no method works.",
+        "Get one repository by owner and name, including visibility, default branch, fork parent, viewerPermission, merge settings, URLs, owner and timestamps. GitHub can report archived, disabled, hasIssues and hasDiscussions. A missing flag doesn't mean false. On GitHub, pass the same account as on the planned write to check that login's access without switching the default. A null viewerPermission means the platform omitted access metadata. A null merge means the platform kept its settings back, as GitHub does without push access and GitLab without a token, or has no pull requests to merge, as Cloudflare Artifacts. It never means no method works.",
       snippet:
         "Get one repository by owner and name. Cursor Origin requires a local login or CURSOR_AUTH_TOKEN.",
       guidelines: [

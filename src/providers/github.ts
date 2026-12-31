@@ -232,6 +232,10 @@ interface GitHubRepo {
   full_name: string;
   description: string | null;
   private: boolean;
+  archived?: boolean;
+  disabled?: boolean;
+  has_issues?: boolean;
+  has_discussions?: boolean;
   visibility?: string;
   default_branch: string;
   html_url: string;
@@ -1170,6 +1174,10 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
       fullName: raw.full_name,
       description: raw.description ?? "",
       private: raw.private,
+      ...(typeof raw.archived === "boolean" && { archived: raw.archived }),
+      ...(typeof raw.disabled === "boolean" && { disabled: raw.disabled }),
+      ...(typeof raw.has_issues === "boolean" && { hasIssues: raw.has_issues }),
+      ...(typeof raw.has_discussions === "boolean" && { hasDiscussions: raw.has_discussions }),
       defaultBranch: raw.default_branch,
       url: raw.html_url,
       cloneUrl: raw.clone_url,
