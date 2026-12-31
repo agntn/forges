@@ -314,7 +314,7 @@ interface GitHubCheckRun {
   conclusion: string | null;
   html_url: string;
   details_url?: string | null;
-  app?: { slug?: string | null } | null;
+  app?: { id?: number; slug?: string | null } | null;
   output?: { title?: string | null; summary?: string | null } | null;
 }
 
@@ -1240,8 +1240,10 @@ export class GitHubProvider extends ForgeBackedProvider<GitHubRawTypes> {
 
   private mapPullRequestCheck(raw: GitHubCheckRun): PullRequestCheck {
     const summary = checkRunSummary(raw);
+    const appId = raw.app?.id;
     return {
       id: String(raw.id),
+      ...(typeof appId === "number" ? { appId: String(appId) } : {}),
       name: raw.name,
       ...normalizeCiRunState(raw.status, raw.conclusion),
       url: raw.html_url,

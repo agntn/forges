@@ -235,9 +235,11 @@ export interface CiJobLog {
   length: number;
 }
 
-/** A normalized check or pipeline associated with a pull request head revision. */
+/** A check or pipeline on a commit, with or without a pull request. */
 export interface PullRequestCheck {
   id: string;
+  /** The GitHub App that reported this check run. */
+  appId?: string;
   name: string;
   status: CiRunStatus;
   conclusion: CiRunConclusion;
