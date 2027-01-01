@@ -56,6 +56,11 @@ export function forgesTools(): readonly ToolDefinition[] {
   return tools;
 }
 
+/** Text clients can hide the formatted answer when MCP also sends structured content. */
+export function forgesMcpTools(): readonly ToolDefinition[] {
+  return forgesTools().map(({ output: _output, ...tool }) => tool);
+}
+
 /** Gives each tool its `output`, so Pi codemode stops handing scripts a string. */
 function withOutputs(definitions: readonly ToolDefinition[]): ToolDefinition[] {
   const outputs = forgesToolOutputs();

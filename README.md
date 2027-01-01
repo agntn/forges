@@ -180,6 +180,23 @@ omp install @agntn/forges
 
 About to approve a pull request? Ask `forges_users_authenticated` whose name goes on it. The [Agents](https://forges.agntn.dev/guide/agents) guide lists the tools.
 
+### Pick your tools
+
+An issue reader doesn't need a merge button. Give your adapter just the tools it needs:
+
+```bash
+pnpm add @agntn/forges @agntn/tools ai
+```
+
+```ts
+import { forgesTools } from "@agntn/forges/tools";
+import { toAiTools } from "@agntn/tools/ai";
+
+const tools = toAiTools(forgesTools().filter((tool) => tool.name === "forges_issues_get"));
+```
+
+`forgesTools()` keeps the output schemas. For MCP clients that show structured data instead of the formatted text, import `forgesMcpTools()` from the same package entry. It leaves out `output`.
+
 ### AI SDK
 
 One import, all the tools, no wrappers to write.

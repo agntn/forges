@@ -1,7 +1,7 @@
 import type { Server } from "@modelcontextprotocol/server";
 import { createMcpServer as createToolServer } from "@agntn/tools/mcp";
 
-import { forgesTools } from "./tools.ts";
+import { forgesMcpTools } from "./tools.ts";
 import { version } from "./version.ts";
 
 /**
@@ -18,6 +18,6 @@ import { version } from "./version.ts";
 export function createMcpServer(): Server {
   return createToolServer(
     { name: "forges", title: "Forges", version, websiteUrl: "https://github.com/agntn/forges" },
-    forgesTools().map(({ output: _output, ...tool }) => tool),
+    forgesMcpTools(),
   );
 }

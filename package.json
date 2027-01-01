@@ -62,6 +62,10 @@
       "types": "./dist/mcp.d.mts",
       "import": "./dist/mcp.mjs"
     },
+    "./tools": {
+      "types": "./dist/tools.d.mts",
+      "import": "./dist/tools.mjs"
+    },
     "./github": {
       "types": "./dist/github.d.mts",
       "import": "./dist/github.mjs"
