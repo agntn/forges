@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 import { loaded, recordSourcesUnder } from "./record-loads.mjs";
+import { toAiTools } from "@agntn/tools/ai";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
@@ -220,6 +221,22 @@ async function assertPackedMcpServer(root) {
       tools.map((tool) => tool.name),
       expectedToolNames,
     );
+    const consumer = join(root, "consumer.mjs");
+    await writeFile(consumer, 'export * from "@agntn/forges/tools";');
+    const { forgesTools, forgesMcpTools } = await import(pathToFileURL(consumer).href);
+    const native = forgesTools();
+    const text = forgesMcpTools();
+    assert.deepEqual(Object.keys(toAiTools(native)), expectedToolNames);
+    assert.deepEqual(
+      text.map((tool) => tool.name),
+      expectedToolNames,
+    );
+    for (const [index, tool] of native.entries()) {
+      assert(tool.output);
+      assert(!("output" in text[index]));
+      assert.equal(text[index].execute, tool.execute);
+      assert.equal(text[index].input, tool.input);
+    }
     assertNotLoaded(executors, "listing tools must not load the executors");
     const origin = tools.find((tool) => tool.name === "forges_repos_get");
     assert(origin.inputSchema.properties.platform.enum.includes("cursor-origin"));
@@ -800,19 +817,9 @@ try {
   }
   const piExtensionDirectory = join(packageRoot, "extensions/pi");
   const ompExtensionDirectory = join(packageRoot, "extensions/omp");
-  await Promise.all([
-    mkdir(piExtensionDirectory, { recursive: true }),
-    mkdir(ompExtensionDirectory, { recursive: true }),
-    cp(join(root, "dist"), join(packageRoot, "dist"), { recursive: true }),
-    /* The published layout has no src/, so tui.ts and lazy.ts come from extensions/shared. */
-    cp(join(root, "extensions/shared"), join(packageRoot, "extensions/shared"), {
-      recursive: true,
-    }),
-  ]);
-  await Promise.all([
-    cp(join(root, "extensions/pi/forges.ts"), join(piExtensionDirectory, "forges.ts")),
-    cp(join(root, "extensions/omp"), ompExtensionDirectory, { recursive: true }),
-  ]);
+  const archive = join(temporaryRoot, "forges.tgz");
+  await execFileAsync("pnpm", ["pack", "--out", archive]);
+  await execFileAsync("tar", ["-xzf", archive, "-C", temporaryRoot]);
 
   await assertNoTypebox(packageRoot);
   await assertCliStaysLight(packageRoot);
